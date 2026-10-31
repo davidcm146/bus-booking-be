@@ -61,7 +61,7 @@ type TripVehicleResponse struct {
 
 // ToTripResponse maps a domain model to a response DTO.
 func ToTripResponse(t *model.Trip) TripResponse {
-	s := t.SearchableSnapshot
+	s := t.SearchableSnapshot.Data
 	return TripResponse{
 		ID:             t.ID,
 		DepartureTime:  t.DepartureTime,

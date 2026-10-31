@@ -12,6 +12,7 @@ import (
 	"github.com/davidcm146/bus-booking-be/internal/shared/apperror"
 	"github.com/davidcm146/bus-booking-be/internal/shared/constant"
 	"github.com/davidcm146/bus-booking-be/internal/shared/i18n"
+	"github.com/davidcm146/bus-booking-be/internal/shared/jsonb"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
@@ -45,11 +46,11 @@ func TestSearchTrips(t *testing.T) {
 			BasePrice:           300000,
 			Status:              model.TripStatusScheduled,
 			AvailableSeatsCount: 40,
-			SearchableSnapshot: model.TripSnapshot{
+			SearchableSnapshot: jsonb.New(model.TripSnapshot{
 				Operator: model.SnapshotOperator{ID: 1, Code: "phuong-trang"},
 				Origin:   model.SnapshotEndpoint{LocationID: 76, City: model.SnapshotCity{ID: 28}},
 				Vehicle:  model.SnapshotVehicle{Type: "sleeper", Amenities: map[string]bool{"wifi": true}},
-			},
+			}),
 		}}, nil)
 
 		resp, err := svc.SearchTrips(context.Background(), searchReq("2026-10-08", ""))

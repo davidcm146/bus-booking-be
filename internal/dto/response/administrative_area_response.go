@@ -15,7 +15,7 @@ type AdministrativeAreaResponse struct {
 func ToAdministrativeAreaResponse(a *model.AdministrativeArea) AdministrativeAreaResponse {
 	return AdministrativeAreaResponse{
 		ID:        a.ID,
-		Name:      a.Name,
+		Name:      a.Name.Data,
 		Code:      a.Code,
 		Latitude:  a.Latitude,
 		Longitude: a.Longitude,

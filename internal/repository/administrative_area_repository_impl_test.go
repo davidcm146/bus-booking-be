@@ -41,7 +41,7 @@ func TestAdministrativeAreaRepository_SearchRoots(t *testing.T) {
 				return
 			}
 			require.Len(t, areas, 1)
-			require.Equal(t, tt.wantName, areas[0].Name["vi"])
+			require.Equal(t, tt.wantName, areas[0].Name.Data["vi"])
 		})
 	}
 

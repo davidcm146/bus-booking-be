@@ -40,6 +40,7 @@ make seed
 | `shared/i18n` | embedded locale files | none |
 | `shared/auth` | context helpers | none |
 | `shared/apperror` | error constructors | none |
+| `shared/jsonb` | pure functions | none |
 
 ## Code style
 
@@ -52,5 +53,6 @@ make seed
 ## Database
 
 - Migrations: `migrations/` via goose (`make migrate-up`).
+- jsonb columns: model field type is `jsonb.JSON[T]` (`internal/shared/jsonb`) with a plain payload type `T` (e.g. `model.LocalizedText`, `model.TripSnapshot`); never add `Scan`/`Value` to payload types. Read via `.Data`, build via `jsonb.New(v)`.
 - Seed: `migrations/*_seed_data.sql` goose migration, applied via `make migrate-up` or re-applied via `make seed` (goose redo).
 - 18 tables; only `users` and `roles` have service/handler code so far.

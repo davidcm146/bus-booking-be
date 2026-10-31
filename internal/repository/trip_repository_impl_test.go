@@ -7,6 +7,7 @@ import (
 
 	"github.com/davidcm146/bus-booking-be/internal/model"
 	"github.com/davidcm146/bus-booking-be/internal/shared/i18n"
+	"github.com/davidcm146/bus-booking-be/internal/shared/jsonb"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
@@ -40,10 +41,10 @@ func newTrip(origin, destination int, departure time.Time) *model.Trip {
 		BasePrice:           300000,
 		Status:              model.TripStatusScheduled,
 		AvailableSeatsCount: 40,
-		SearchableSnapshot: model.TripSnapshot{
+		SearchableSnapshot: jsonb.New(model.TripSnapshot{
 			Operator: model.SnapshotOperator{ID: 1, Code: "test-operator", Name: model.LocalizedText{"vi": "Nhà xe", "en": "Operator"}},
 			Vehicle:  model.SnapshotVehicle{Type: "sleeper", TotalSeats: 40, Amenities: map[string]bool{"wifi": true}},
-		},
+		}),
 	}
 }
 
@@ -112,9 +113,9 @@ func TestTripRepository_Search(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.Len(t, trips, 1)
-		require.Equal(t, "test-operator", trips[0].SearchableSnapshot.Operator.Code)
-		require.Equal(t, "Nhà xe", trips[0].SearchableSnapshot.Operator.Name["vi"])
-		require.True(t, trips[0].SearchableSnapshot.Vehicle.Amenities["wifi"])
+		require.Equal(t, "test-operator", trips[0].SearchableSnapshot.Data.Operator.Code)
+		require.Equal(t, "Nhà xe", trips[0].SearchableSnapshot.Data.Operator.Name["vi"])
+		require.True(t, trips[0].SearchableSnapshot.Data.Vehicle.Amenities["wifi"])
 	})
 }
 

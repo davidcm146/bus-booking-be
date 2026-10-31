@@ -11,6 +11,7 @@ import (
 	"github.com/davidcm146/bus-booking-be/internal/shared/apperror"
 	"github.com/davidcm146/bus-booking-be/internal/shared/constant"
 	"github.com/davidcm146/bus-booking-be/internal/shared/i18n"
+	"github.com/davidcm146/bus-booking-be/internal/shared/jsonb"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
@@ -34,7 +35,7 @@ func TestSearchAreas(t *testing.T) {
 
 			repo.On("SearchRoots", mock.Anything, tt.want).Return([]model.AdministrativeArea{{
 				ID:   29,
-				Name: model.LocalizedText{"vi": "Hồ Chí Minh", "en": "Ho Chi Minh City"},
+				Name: jsonb.New(model.LocalizedText{"vi": "Hồ Chí Minh", "en": "Ho Chi Minh City"}),
 				Code: &code,
 			}}, nil)
 

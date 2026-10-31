@@ -1,10 +1,9 @@
 package model
 
 import (
-	"database/sql/driver"
-	"encoding/json"
-	"fmt"
 	"time"
+
+	"github.com/davidcm146/bus-booking-be/internal/shared/jsonb"
 )
 
 // TripStatus enumerates the lifecycle states of a trip.
@@ -28,14 +27,12 @@ type Trip struct {
 	AvailableSeatsCount int
 	BookedSeatsCount    int
 	HeldSeatsCount      int
-	SearchableSnapshot  TripSnapshot
+	SearchableSnapshot  jsonb.JSON[TripSnapshot]
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	Deleted             bool
 	DeletedAt           *time.Time
 }
-
-type LocalizedText map[string]string
 
 type TripSnapshot struct {
 	Operator    SnapshotOperator `json:"operator"`
@@ -81,23 +78,4 @@ type SnapshotVehicle struct {
 	Type       string          `json:"type"`
 	TotalSeats int             `json:"total_seats"`
 	Amenities  map[string]bool `json:"amenities"`
-}
-
-// Scan implements sql.Scanner for reading the JSONB column.
-func (s *TripSnapshot) Scan(src any) error {
-	switch v := src.(type) {
-	case nil:
-		return nil
-	case []byte:
-		return json.Unmarshal(v, s)
-	case string:
-		return json.Unmarshal([]byte(v), s)
-	}
-	return fmt.Errorf("unsupported type %T for TripSnapshot", src)
-}
-
-// Value implements driver.Valuer for writing the JSONB column.
-func (s TripSnapshot) Value() (driver.Value, error) {
-	b, err := json.Marshal(s)
-	return string(b), err
 }
