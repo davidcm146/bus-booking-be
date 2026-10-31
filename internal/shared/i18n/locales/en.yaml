@@ -39,6 +39,9 @@ trip:
   failed_find: "Failed to find trip"
   failed_fetch: "Failed to search trips"
 
+administrative_area:
+  failed_fetch: "Failed to fetch administrative areas"
+
 validator:
   phone: "{{.Field}} must be a valid phone number (9-15 digits, optional + prefix)"
   strong_password: "{{.Field}} must be at least 8 characters with uppercase, lowercase, and a digit"

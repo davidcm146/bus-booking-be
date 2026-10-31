@@ -35,11 +35,8 @@ type Trip struct {
 	DeletedAt           *time.Time
 }
 
-// LocalizedText is a translated value keyed by locale, e.g. {"vi": "...", "en": "..."}.
 type LocalizedText map[string]string
 
-// TripSnapshot is the trips.searchable_snapshot JSONB document.
-// The json tags describe the stored document's keys, not the API output.
 type TripSnapshot struct {
 	Operator    SnapshotOperator `json:"operator"`
 	Origin      SnapshotEndpoint `json:"origin"`

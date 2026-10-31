@@ -15,6 +15,7 @@ type Handlers struct {
 	User *handler.UserHandler
 	Auth *handler.AuthHandler
 	Trip *handler.TripHandler
+	Area *handler.AdministrativeAreaHandler
 }
 
 // New creates and configures the Gin engine with all route groups.
@@ -43,6 +44,7 @@ func New(h *Handlers, jwtSecret string, corsOrigins []string) *gin.Engine {
 		registerUserRoutes(v1, h.User, jwtSecret)
 		registerAuthRoutes(v1, h.Auth, jwtSecret)
 		registerTripRoutes(v1, h.Trip)
+		registerAdministrativeAreaRoutes(v1, h.Area)
 	}
 
 	return r
@@ -77,5 +79,13 @@ func registerTripRoutes(rg *gin.RouterGroup, h *handler.TripHandler) {
 	{
 		trips.GET("", h.Search)
 		trips.GET("/:id", h.GetByID)
+	}
+}
+
+// registerAdministrativeAreaRoutes registers all /administrative-areas endpoints (public).
+func registerAdministrativeAreaRoutes(rg *gin.RouterGroup, h *handler.AdministrativeAreaHandler) {
+	areas := rg.Group("/administrative-areas")
+	{
+		areas.GET("", h.Search)
 	}
 }

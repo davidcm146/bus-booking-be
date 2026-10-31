@@ -39,6 +39,9 @@ trip:
   failed_find: "Không thể tìm chuyến xe"
   failed_fetch: "Không thể tìm kiếm chuyến xe"
 
+administrative_area:
+  failed_fetch: "Không thể tải danh sách vị trí"
+
 validator:
   phone: "{{.Field}} phải là số điện thoại hợp lệ (9-15 chữ số, có thể bắt đầu bằng +)"
   strong_password: "{{.Field}} phải có ít nhất 8 ký tự bao gồm chữ hoa, chữ thường và chữ số"

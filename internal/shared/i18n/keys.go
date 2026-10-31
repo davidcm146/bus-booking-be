@@ -38,6 +38,8 @@ const (
 	KeyTripFailedFind  = "trip.failed_find"
 	KeyTripFailedFetch = "trip.failed_fetch"
 
+	KeyAreaFailedFetch = "administrative_area.failed_fetch"
+
 	KeyValidatorPhone          = "validator.phone"
 	KeyValidatorStrongPassword = "validator.strong_password"
 	KeyValidatorFallback       = "validator.fallback"

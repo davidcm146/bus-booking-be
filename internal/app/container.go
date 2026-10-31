@@ -12,6 +12,7 @@ type Container struct {
 	user     *module.UserModule
 	auth     *module.AuthModule
 	trip     *module.TripModule
+	area     *module.AdministrativeAreaModule
 	handlers *router.Handlers
 }
 
@@ -21,12 +22,14 @@ func NewContainer(db *gorm.DB, cfg *configs.Config) *Container {
 		user: module.NewUserModule(db),
 		auth: module.NewAuthModule(db, cfg.JWT, cfg.OAuth),
 		trip: module.NewTripModule(db),
+		area: module.NewAdministrativeAreaModule(db),
 	}
 
 	c.handlers = &router.Handlers{
 		User: c.user.Handler,
 		Auth: c.auth.Handler,
 		Trip: c.trip.Handler,
+		Area: c.area.Handler,
 	}
 
 	return c

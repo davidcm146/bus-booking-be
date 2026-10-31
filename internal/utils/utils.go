@@ -51,6 +51,13 @@ func Paginate(page, limit, defaultSize, maxSize int) (int, int) {
 	return limit, (max(page, 1) - 1) * limit
 }
 
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// EscapeLike escapes LIKE wildcards so the value is matched literally.
+func EscapeLike(s string) string {
+	return likeEscaper.Replace(s)
+}
+
 func ExtractBearerToken(header string) (string, bool) {
 	scheme, token, ok := strings.Cut(header, " ")
 	if !ok || !strings.EqualFold(scheme, "Bearer") {

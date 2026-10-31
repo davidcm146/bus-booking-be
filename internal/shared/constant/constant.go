@@ -52,6 +52,12 @@ const (
 	MaxTripPageSize     = 100
 )
 
+// --- Administrative area search ---
+const (
+	DefaultAreaPageSize = 25
+	MaxAreaPageSize     = 100
+)
+
 const (
 	PgCodeNotNullViolation    = "23502"
 	PgCodeForeignKeyViolation = "23503"
