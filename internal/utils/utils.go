@@ -65,3 +65,15 @@ func ExtractBearerToken(header string) (string, bool) {
 	}
 	return token, true
 }
+
+const bookingCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+// GenerateBookingCode generates a short, readable reference code e.g. "BB-X7K92M".
+func GenerateBookingCode() string {
+	b := make([]byte, 6)
+	now := time.Now().UnixNano()
+	for i := range b {
+		b[i] = bookingCodeAlphabet[(int(now>>(i*5))+i)%len(bookingCodeAlphabet)]
+	}
+	return "BB-" + string(b)
+}

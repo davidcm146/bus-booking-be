@@ -1,0 +1,41 @@
+package mocks
+
+import (
+	"context"
+
+	"github.com/davidcm146/bus-booking-be/internal/model"
+	"github.com/stretchr/testify/mock"
+)
+
+// MockBookingRepository is a testify mock for repository.BookingRepository.
+type MockBookingRepository struct {
+	mock.Mock
+}
+
+func (m *MockBookingRepository) Create(ctx context.Context, b *model.Booking) error {
+	return m.Called(ctx, b).Error(0)
+}
+
+func (m *MockBookingRepository) FindByID(ctx context.Context, id int) (*model.Booking, error) {
+	ret := m.Called(ctx, id)
+	if ret.Get(0) == nil {
+		return nil, ret.Error(1)
+	}
+	return ret.Get(0).(*model.Booking), ret.Error(1)
+}
+
+func (m *MockBookingRepository) FindByCode(ctx context.Context, code string) (*model.Booking, error) {
+	ret := m.Called(ctx, code)
+	if ret.Get(0) == nil {
+		return nil, ret.Error(1)
+	}
+	return ret.Get(0).(*model.Booking), ret.Error(1)
+}
+
+func (m *MockBookingRepository) FindByUserID(ctx context.Context, userID int) ([]model.Booking, error) {
+	ret := m.Called(ctx, userID)
+	if ret.Get(0) == nil {
+		return nil, ret.Error(1)
+	}
+	return ret.Get(0).([]model.Booking), ret.Error(1)
+}

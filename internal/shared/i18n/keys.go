@@ -40,6 +40,11 @@ const (
 
 	KeyAreaFailedFetch = "administrative_area.failed_fetch"
 
+	KeyBookingNotFound     = "booking.not_found"
+	KeyBookingFailedCreate = "booking.failed_create"
+	KeyBookingFailedFind   = "booking.failed_find"
+	KeyBookingFailedFetch  = "booking.failed_fetch"
+
 	KeyValidatorPhone          = "validator.phone"
 	KeyValidatorStrongPassword = "validator.strong_password"
 	KeyValidatorFallback       = "validator.fallback"

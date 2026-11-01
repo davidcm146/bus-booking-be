@@ -42,6 +42,12 @@ trip:
 administrative_area:
   failed_fetch: "Failed to fetch administrative areas"
 
+booking:
+  not_found: "Booking not found"
+  failed_create: "Failed to create booking"
+  failed_find: "Failed to find booking"
+  failed_fetch: "Failed to fetch bookings"
+
 validator:
   phone: "{{.Field}} must be a valid phone number (9-15 digits, optional + prefix)"
   strong_password: "{{.Field}} must be at least 8 characters with uppercase, lowercase, and a digit"

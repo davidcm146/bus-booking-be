@@ -13,23 +13,26 @@ type Container struct {
 	auth     *module.AuthModule
 	trip     *module.TripModule
 	area     *module.AdministrativeAreaModule
+	booking  *module.BookingModule
 	handlers *router.Handlers
 }
 
 // NewContainer builds the DI graph: each module wires
 func NewContainer(db *gorm.DB, cfg *configs.Config) *Container {
 	c := &Container{
-		user: module.NewUserModule(db),
-		auth: module.NewAuthModule(db, cfg.JWT, cfg.OAuth),
-		trip: module.NewTripModule(db),
-		area: module.NewAdministrativeAreaModule(db),
+		user:    module.NewUserModule(db),
+		auth:    module.NewAuthModule(db, cfg.JWT, cfg.OAuth),
+		trip:    module.NewTripModule(db),
+		area:    module.NewAdministrativeAreaModule(db),
+		booking: module.NewBookingModule(db),
 	}
 
 	c.handlers = &router.Handlers{
-		User: c.user.Handler,
-		Auth: c.auth.Handler,
-		Trip: c.trip.Handler,
-		Area: c.area.Handler,
+		User:    c.user.Handler,
+		Auth:    c.auth.Handler,
+		Trip:    c.trip.Handler,
+		Area:    c.area.Handler,
+		Booking: c.booking.Handler,
 	}
 
 	return c

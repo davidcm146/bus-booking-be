@@ -12,10 +12,11 @@ import (
 
 // Handlers groups all handler references the router needs.
 type Handlers struct {
-	User *handler.UserHandler
-	Auth *handler.AuthHandler
-	Trip *handler.TripHandler
-	Area *handler.AdministrativeAreaHandler
+	User    *handler.UserHandler
+	Auth    *handler.AuthHandler
+	Trip    *handler.TripHandler
+	Area    *handler.AdministrativeAreaHandler
+	Booking *handler.BookingHandler
 }
 
 // New creates and configures the Gin engine with all route groups.
@@ -45,6 +46,7 @@ func New(h *Handlers, jwtSecret string, corsOrigins []string) *gin.Engine {
 		registerAuthRoutes(v1, h.Auth, jwtSecret)
 		registerTripRoutes(v1, h.Trip)
 		registerAdministrativeAreaRoutes(v1, h.Area)
+		registerBookingRoutes(v1, h.Booking, jwtSecret)
 	}
 
 	return r
@@ -56,6 +58,7 @@ func registerAuthRoutes(rg *gin.RouterGroup, h *handler.AuthHandler, jwtSecret s
 		auth.POST("/signup", h.Signup)
 		auth.POST("/login", h.Login)
 		auth.GET("/me", middleware.AuthMiddleware(jwtSecret), h.Me)
+		auth.PUT("/me", middleware.AuthMiddleware(jwtSecret), h.UpdateMe)
 		auth.GET("/google", h.GoogleRedirect)
 		auth.GET("/google/callback", h.GoogleCallback)
 	}
@@ -87,5 +90,15 @@ func registerAdministrativeAreaRoutes(rg *gin.RouterGroup, h *handler.Administra
 	areas := rg.Group("/administrative-areas")
 	{
 		areas.GET("", h.Search)
+	}
+}
+
+// registerBookingRoutes registers all /bookings endpoints.
+func registerBookingRoutes(rg *gin.RouterGroup, h *handler.BookingHandler, jwtSecret string) {
+	bookings := rg.Group("/bookings")
+	{
+		bookings.POST("", middleware.OptionalAuthMiddleware(jwtSecret), h.Create)
+		bookings.GET("/my", middleware.AuthMiddleware(jwtSecret), h.GetMy)
+		bookings.GET("/:id", h.GetByIDOrCode)
 	}
 }

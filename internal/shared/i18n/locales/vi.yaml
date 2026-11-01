@@ -42,6 +42,12 @@ trip:
 administrative_area:
   failed_fetch: "Không thể tải danh sách vị trí"
 
+booking:
+  not_found: "Không tìm thấy đơn đặt vé"
+  failed_create: "Tạo đơn đặt vé thất bại"
+  failed_find: "Không thể tìm thấy đơn đặt vé"
+  failed_fetch: "Không thể tải danh sách vé"
+
 validator:
   phone: "{{.Field}} phải là số điện thoại hợp lệ (9-15 chữ số, có thể bắt đầu bằng +)"
   strong_password: "{{.Field}} phải có ít nhất 8 ký tự bao gồm chữ hoa, chữ thường và chữ số"
