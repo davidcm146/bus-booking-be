@@ -65,6 +65,7 @@ func newAuthRouter(h *AuthHandler) *gin.Engine {
 	a.POST("/signup", h.Signup)
 	a.POST("/login", h.Login)
 	a.GET("/me", h.Me)
+	a.PUT("/me", h.UpdateMe)
 	return r
 }
 
@@ -188,4 +189,41 @@ func TestAuthHandler_Me(t *testing.T) {
 	r.ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusOK, rec.Code)
+}
+
+func TestAuthHandler_UpdateMe(t *testing.T) {
+	t.Run("success", func(t *testing.T) {
+		svc := new(mocks.MockAuthService)
+		h := NewAuthHandler(svc, testOAuthConfig)
+		r := newAuthRouter(h)
+
+		expected := &response.LoginResponse{
+			UserResponse: response.UserResponse{ID: 7, Language: "en"},
+			Token:        "new-jwt-token",
+		}
+		svc.On("UpdateMe", mock.Anything, request.UpdateMeRequest{Language: "en"}).Return(expected, nil)
+
+		body, boundary := multipartBody(t, map[string]string{"language": "en"})
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/auth/me", body)
+		req.Header.Set("Content-Type", "multipart/form-data; boundary="+boundary)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+
+		require.Equal(t, http.StatusOK, rec.Code)
+	})
+
+	t.Run("unsupported language is rejected", func(t *testing.T) {
+		svc := new(mocks.MockAuthService)
+		h := NewAuthHandler(svc, testOAuthConfig)
+		r := newAuthRouter(h)
+
+		body, boundary := multipartBody(t, map[string]string{"language": "fr"})
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/auth/me", body)
+		req.Header.Set("Content-Type", "multipart/form-data; boundary="+boundary)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+
+		require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+		svc.AssertNotCalled(t, "UpdateMe")
+	})
 }

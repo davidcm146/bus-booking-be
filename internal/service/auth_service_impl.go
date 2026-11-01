@@ -43,6 +43,7 @@ func (s *AuthServiceImpl) Signup(ctx context.Context, req request.SignupRequest)
 		Password: hashedPassword,
 		RoleID:   &role.ID,
 		Role:     role,
+		Language: req.Language,
 		Status:   model.UserStatusActive,
 	}
 
@@ -51,7 +52,7 @@ func (s *AuthServiceImpl) Signup(ctx context.Context, req request.SignupRequest)
 		return nil, err
 	}
 
-	token, err := utils.GenerateToken(user.ID, string(user.RoleName()), s.jwtConfig.Secret, s.jwtConfig.ExpiresIn)
+	token, err := utils.GenerateToken(user.ID, string(user.RoleName()), user.Language, s.jwtConfig.Secret, s.jwtConfig.ExpiresIn)
 	if err != nil {
 		return nil, apperror.Internal(i18n.KeyAuthFailedGenerateToken)
 	}
@@ -72,7 +73,7 @@ func (s *AuthServiceImpl) Login(ctx context.Context, req request.LoginRequest) (
 		return nil, apperror.Unauthorized(i18n.KeyAuthInvalidCredentials)
 	}
 
-	token, err := utils.GenerateToken(user.ID, string(user.RoleName()), s.jwtConfig.Secret, s.jwtConfig.ExpiresIn)
+	token, err := utils.GenerateToken(user.ID, string(user.RoleName()), user.Language, s.jwtConfig.Secret, s.jwtConfig.ExpiresIn)
 	if err != nil {
 		return nil, apperror.Internal(i18n.KeyAuthFailedGenerateToken)
 	}
@@ -136,7 +137,7 @@ func (s *AuthServiceImpl) GoogleOAuth(ctx context.Context, code string) (*respon
 		}
 	}
 
-	jwtToken, err := utils.GenerateToken(user.ID, string(user.RoleName()), s.jwtConfig.Secret, s.jwtConfig.ExpiresIn)
+	jwtToken, err := utils.GenerateToken(user.ID, string(user.RoleName()), user.Language, s.jwtConfig.Secret, s.jwtConfig.ExpiresIn)
 	if err != nil {
 		return nil, apperror.Internal(i18n.KeyAuthFailedGenerateToken)
 	}
@@ -160,4 +161,31 @@ func (s *AuthServiceImpl) Me(ctx context.Context) (*response.UserResponse, error
 
 	resp := response.ToUserResponse(user)
 	return &resp, nil
+}
+
+func (s *AuthServiceImpl) UpdateMe(ctx context.Context, req request.UpdateMeRequest) (*response.LoginResponse, error) {
+	authCtx, ok := auth.FromContext(ctx)
+	if !ok {
+		return nil, apperror.Unauthorized(i18n.KeyErrorUnauthorized)
+	}
+
+	user, err := s.userRepo.FindByID(ctx, authCtx.UserID)
+	if err != nil {
+		return nil, err
+	}
+
+	user.Language = req.Language
+	if err := s.userRepo.Update(ctx, user); err != nil {
+		return nil, err
+	}
+
+	token, err := utils.GenerateToken(user.ID, string(user.RoleName()), user.Language, s.jwtConfig.Secret, s.jwtConfig.ExpiresIn)
+	if err != nil {
+		return nil, apperror.Internal(i18n.KeyAuthFailedGenerateToken)
+	}
+
+	return &response.LoginResponse{
+		UserResponse: response.ToUserResponse(user),
+		Token:        token,
+	}, nil
 }

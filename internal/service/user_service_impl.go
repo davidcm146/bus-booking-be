@@ -103,6 +103,9 @@ func (s *userServiceImpl) UpdateUser(ctx context.Context, id int, req request.Up
 		}
 		user.RoleID, user.Role = &role.ID, role
 	}
+	if req.Language != "" {
+		user.Language = req.Language
+	}
 
 	if err := s.userRepo.Update(ctx, user); err != nil {
 		return nil, err

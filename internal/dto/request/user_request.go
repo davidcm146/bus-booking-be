@@ -15,4 +15,5 @@ type UpdateUserRequest struct {
 	Email    string `json:"email" binding:"omitempty,email"`
 	Phone    string `json:"phone" binding:"omitempty,max=20"`
 	Role     string `json:"role" binding:"omitempty,oneof=passenger operator admin"`
+	Language string `json:"language" binding:"omitempty,oneof=vi en"`
 }

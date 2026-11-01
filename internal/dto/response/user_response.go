@@ -15,6 +15,7 @@ type UserResponse struct {
 	Email     string         `json:"email"`
 	Phone     string         `json:"phone"`
 	Role      model.UserRole `json:"role"`
+	Language  string         `json:"language"`
 	CreatedAt time.Time      `json:"createdAt"`
 	UpdatedAt time.Time      `json:"updatedAt"`
 }
@@ -27,6 +28,7 @@ func ToUserResponse(u *model.User) UserResponse {
 		Email:     utils.DeferString(u.Email),
 		Phone:     utils.DeferString(u.Phone),
 		Role:      u.RoleName(),
+		Language:  u.Language,
 		CreatedAt: u.CreatedAt,
 		UpdatedAt: u.UpdatedAt,
 	}

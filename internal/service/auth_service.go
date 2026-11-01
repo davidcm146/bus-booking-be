@@ -12,4 +12,5 @@ type AuthService interface {
 	Login(ctx context.Context, req request.LoginRequest) (*response.LoginResponse, error)
 	GoogleOAuth(ctx context.Context, code string) (*response.LoginResponse, error)
 	Me(ctx context.Context) (*response.UserResponse, error)
+	UpdateMe(ctx context.Context, req request.UpdateMeRequest) (*response.LoginResponse, error)
 }

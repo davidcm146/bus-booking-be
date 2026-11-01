@@ -185,3 +185,39 @@ func TestMe(t *testing.T) {
 		require.Equal(t, 401, appErr.HTTPStatus)
 	})
 }
+
+func TestUpdateMe(t *testing.T) {
+	t.Run("language change returns fresh token", func(t *testing.T) {
+		repo := new(mocks.MockUserRepository)
+		svc := newAuthSvc(repo)
+
+		user := &model.User{ID: 7, Language: "vi", Role: passengerRole}
+		repo.On("FindByID", mock.Anything, 7).Return(user, nil)
+		repo.On("Update", mock.Anything, mock.MatchedBy(func(u *model.User) bool {
+			return u.Language == "en"
+		})).Return(nil)
+
+		ctx := auth.WithContext(context.Background(), &auth.Context{UserID: 7, Role: "passenger"})
+		resp, err := svc.UpdateMe(ctx, request.UpdateMeRequest{Language: "en"})
+
+		require.NoError(t, err)
+		require.NotNil(t, resp)
+		require.Equal(t, "en", resp.Language)
+		claims, err := utils.ParseToken(resp.Token, "test-secret")
+		require.NoError(t, err)
+		require.Equal(t, "en", claims.Language)
+		repo.AssertExpectations(t)
+	})
+
+	t.Run("no auth context", func(t *testing.T) {
+		repo := new(mocks.MockUserRepository)
+		svc := newAuthSvc(repo)
+
+		resp, err := svc.UpdateMe(context.Background(), request.UpdateMeRequest{Language: "en"})
+
+		require.Nil(t, resp)
+		appErr, ok := err.(*apperror.AppError)
+		require.True(t, ok)
+		require.Equal(t, 401, appErr.HTTPStatus)
+	})
+}

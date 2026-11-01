@@ -196,6 +196,23 @@ func TestUpdateUser(t *testing.T) {
 		require.Equal(t, 409, appErr.HTTPStatus)
 	})
 
+	t.Run("language change", func(t *testing.T) {
+		svc, repo, _ := newUserSvc()
+
+		user := &model.User{ID: 1, Language: "vi"}
+		repo.On("FindByID", mock.Anything, 1).Return(user, nil)
+		repo.On("Update", mock.Anything, mock.MatchedBy(func(u *model.User) bool {
+			return u.Language == "en"
+		})).Return(nil)
+
+		resp, err := svc.UpdateUser(context.Background(), 1, request.UpdateUserRequest{
+			Language: "en",
+		})
+
+		require.NoError(t, err)
+		require.Equal(t, "en", resp.Language)
+	})
+
 	t.Run("role change resolves role id", func(t *testing.T) {
 		svc, repo, roles := newUserSvc()
 

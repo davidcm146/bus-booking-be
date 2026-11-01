@@ -43,7 +43,34 @@ func AuthMiddleware(jwtSecret string) gin.HandlerFunc {
 		}
 
 		ctx := auth.WithContext(c.Request.Context(), authCtx)
+		if c.Query("lang") == "" && claims.Language != "" {
+			ctx = i18n.WithLocalizer(ctx, i18n.NewLocalizer(claims.Language))
+		}
 		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	}
+}
+
+// OptionalAuthMiddleware inspects Authorization header if present.
+// If valid, it attaches auth.Context; otherwise it continues unauthenticated.
+func OptionalAuthMiddleware(jwtSecret string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		authHeader := c.GetHeader("Authorization")
+		if authHeader != "" {
+			if token, ok := utils.ExtractBearerToken(authHeader); ok {
+				if claims, err := utils.ParseToken(token, jwtSecret); err == nil {
+					authCtx := &auth.Context{
+						UserID: claims.UserID,
+						Role:   claims.Role,
+					}
+					ctx := auth.WithContext(c.Request.Context(), authCtx)
+					if c.Query("lang") == "" && claims.Language != "" {
+						ctx = i18n.WithLocalizer(ctx, i18n.NewLocalizer(claims.Language))
+					}
+					c.Request = c.Request.WithContext(ctx)
+				}
+			}
+		}
 		c.Next()
 	}
 }

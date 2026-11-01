@@ -33,7 +33,7 @@ func guarded(secret string) *gin.Engine {
 }
 
 func TestAuthMiddleware(t *testing.T) {
-	token, err := utils.GenerateToken(5, "passenger", mwSecret, time.Hour)
+	token, err := utils.GenerateToken(5, "passenger", "vi", mwSecret, time.Hour)
 	require.NoError(t, err)
 
 	tests := []struct {
@@ -65,7 +65,7 @@ func TestAuthMiddleware(t *testing.T) {
 
 func TestAuthMiddleware_WrongSecret(t *testing.T) {
 	r := guarded(mwSecret)
-	token, err := utils.GenerateToken(5, "passenger", "different-secret", time.Hour)
+	token, err := utils.GenerateToken(5, "passenger", "en", "different-secret", time.Hour)
 	require.NoError(t, err)
 
 	req := httptest.NewRequest(http.MethodGet, "/protected", nil)
@@ -86,7 +86,7 @@ func TestAuthMiddleware_SetsAuthContext(t *testing.T) {
 		c.JSON(http.StatusOK, gin.H{"ok": true})
 	})
 
-	token, err := utils.GenerateToken(5, "passenger", mwSecret, time.Hour)
+	token, err := utils.GenerateToken(5, "passenger", "en", mwSecret, time.Hour)
 	require.NoError(t, err)
 
 	req := httptest.NewRequest(http.MethodGet, "/check", nil)
@@ -97,10 +97,46 @@ func TestAuthMiddleware_SetsAuthContext(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 }
 
+func TestAuthMiddleware_StoredLanguage(t *testing.T) {
+	newRouter := func() *gin.Engine {
+		r := gin.New()
+		r.Use(I18n())
+		r.GET("/check", AuthMiddleware(mwSecret), func(c *gin.Context) {
+			c.String(http.StatusOK, i18n.T(c.Request.Context(), string(i18n.KeyAuthMissingHeader), nil))
+		})
+		return r
+	}
+
+	t.Run("claim language wins over Accept-Language", func(t *testing.T) {
+		token, err := utils.GenerateToken(5, "passenger", "vi", mwSecret, time.Hour)
+		require.NoError(t, err)
+
+		req := httptest.NewRequest(http.MethodGet, "/check", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Accept-Language", "en")
+		rec := httptest.NewRecorder()
+		newRouter().ServeHTTP(rec, req)
+
+		require.Equal(t, "Thiếu tiêu đề xác thực", rec.Body.String())
+	})
+
+	t.Run("lang query param wins over claim", func(t *testing.T) {
+		token, err := utils.GenerateToken(5, "passenger", "vi", mwSecret, time.Hour)
+		require.NoError(t, err)
+
+		req := httptest.NewRequest(http.MethodGet, "/check?lang=en", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		newRouter().ServeHTTP(rec, req)
+
+		require.Equal(t, "Missing authorization header", rec.Body.String())
+	})
+}
+
 func TestRequireRole(t *testing.T) {
-	adminToken, err := utils.GenerateToken(1, "admin", mwSecret, time.Hour)
+	adminToken, err := utils.GenerateToken(1, "admin", "en", mwSecret, time.Hour)
 	require.NoError(t, err)
-	passengerToken, err := utils.GenerateToken(2, "passenger", mwSecret, time.Hour)
+	passengerToken, err := utils.GenerateToken(2, "passenger", "en", mwSecret, time.Hour)
 	require.NoError(t, err)
 
 	tests := []struct {

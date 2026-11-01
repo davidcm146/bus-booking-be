@@ -103,6 +103,33 @@ func (h *AuthHandler) Me(c *gin.Context) {
 	response.Success(c, result)
 }
 
+// UpdateMe godoc
+// @Summary      Update current authenticated user
+// @Tags         auth
+// @Accept       mpfd
+// @Produce      json
+// @Param        language  formData  string  true  "Preferred language (vi|en)"
+// @Success      200
+// @Failure      400
+// @Failure      401
+// @Failure      422
+// @Router       /api/v1/auth/me [put]
+func (h *AuthHandler) UpdateMe(c *gin.Context) {
+	var req request.UpdateMeRequest
+	if err := c.ShouldBind(&req); err != nil {
+		response.ValidationError(c, validator.FormatError(c.Request.Context(), err))
+		return
+	}
+
+	result, err := h.authService.UpdateMe(c.Request.Context(), req)
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+
+	response.Success(c, result)
+}
+
 // GoogleRedirect godoc
 // @Summary      Redirect to Google OAuth consent screen
 // @Tags         auth

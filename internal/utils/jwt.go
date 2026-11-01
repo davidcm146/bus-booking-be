@@ -9,16 +9,18 @@ import (
 )
 
 type Claims struct {
-	UserID int    `json:"user_id"`
-	Role   string `json:"role"`
+	UserID   int    `json:"user_id"`
+	Role     string `json:"role"`
+	Language string `json:"language,omitempty"`
 	jwt.RegisteredClaims
 }
 
-func GenerateToken(userID int, role string, secret string, expiresIn time.Duration) (string, error) {
+func GenerateToken(userID int, role string, language string, secret string, expiresIn time.Duration) (string, error) {
 	now := time.Now()
 	claims := Claims{
-		UserID: userID,
-		Role:   role,
+		UserID:   userID,
+		Role:     role,
+		Language: language,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   strconv.Itoa(userID),
 			IssuedAt:  jwt.NewNumericDate(now),
