@@ -4,7 +4,7 @@
 --
 --   * Sinh từ routes.route_snapshot->'stops' nên thứ tự, location_id, loại điểm dừng và
 --     số phút luôn khớp với snapshot của tuyến.
---   * stop_type: 'pickup' (bến đi), 'rest' (bến dọc đường), 'dropoff' (bến đến).
+--   * type: 'pickup' (bến đi), 'rest' (bến dọc đường), 'dropoff' (bến đến).
 --   * arrival_offset_minutes   = phút xe tới bến, tính từ giờ xuất bến (bến đi: NULL).
 --     departure_offset_minutes = arrival + thời gian dừng (bến đến: NULL).
 --   * public_note {vi,en}: hướng dẫn cho hành khách; internal_note: ghi chú cho tài xế/điều hành.
@@ -31,7 +31,7 @@ END $$;
 -- 2) Insert route_stops từ snapshot
 -- ---------------------------------------------------------------------
 INSERT INTO route_stops
-    (route_id, location_id, stop_order, stop_type,
+    (route_id, location_id, stop_order, type,
      arrival_offset_minutes, departure_offset_minutes, public_note, internal_note)
 SELECT
     r.id,
@@ -73,7 +73,7 @@ COMMIT;
 --   FROM routes r LEFT JOIN route_stops rs ON rs.route_id = r.id
 --   GROUP BY r.id ORDER BY r.id;
 --   -- Lịch dừng của một tuyến:
---   SELECT rs.stop_order, l.name->>'vi', rs.stop_type,
+--   SELECT rs.stop_order, l.name->>'vi', rs.type,
 --          rs.arrival_offset_minutes, rs.departure_offset_minutes
 --   FROM route_stops rs JOIN locations l ON l.id = rs.location_id
 --   WHERE rs.route_id = 1 ORDER BY rs.stop_order;

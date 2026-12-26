@@ -9,6 +9,7 @@ error:
   forbidden: "Không có quyền truy cập"
   validation_failed: "Dữ liệu không hợp lệ"
   invalid_id_format: "Định dạng ID không hợp lệ"
+  too_many_requests: "Bạn thao tác quá nhanh, vui lòng thử lại sau"
 
 auth:
   missing_header: "Thiếu tiêu đề xác thực"
@@ -38,6 +39,7 @@ trip:
   not_found: "Không tìm thấy chuyến xe"
   failed_find: "Không thể tìm chuyến xe"
   failed_fetch: "Không thể tìm kiếm chuyến xe"
+  not_bookable: "Chuyến xe này không còn nhận đặt vé"
 
 administrative_area:
   failed_fetch: "Không thể tải danh sách vị trí"
@@ -47,6 +49,14 @@ booking:
   failed_create: "Tạo đơn đặt vé thất bại"
   failed_find: "Không thể tìm thấy đơn đặt vé"
   failed_fetch: "Không thể tải danh sách vé"
+  failed_update: "Không thể cập nhật đơn đặt vé"
+  not_pending: "Đơn đặt vé đã hết hạn hoặc đã được xử lý"
+
+seat:
+  not_found: "Ghế không tồn tại trên chuyến xe này"
+  unavailable: "Ghế đã có người đặt"
+  failed_fetch: "Không thể tải danh sách ghế"
+  failed_update: "Không thể cập nhật ghế"
 
 validator:
   phone: "{{.Field}} phải là số điện thoại hợp lệ (9-15 chữ số, có thể bắt đầu bằng +)"
@@ -80,3 +90,11 @@ validator:
   required_with: "{{.Field}} là bắt buộc khi trường đã chỉ định có giá trị"
   eqfield: "{{.Field}} phải bằng {{.Param}}"
   nefield: "{{.Field}} không được bằng {{.Param}}"
+
+route:
+  not_found: "Không tìm thấy tuyến xe"
+  failed_find: "Không thể tìm tuyến xe"
+
+vehicle:
+  not_found: "Không tìm thấy xe"
+  failed_find: "Không thể tìm xe"

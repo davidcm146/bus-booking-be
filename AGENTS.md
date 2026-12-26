@@ -33,7 +33,9 @@ make seed
 | Layer | Tests against | Mocks |
 |-------|---------------|-------|
 | `utils` | pure functions | none |
-| `service` | mock repository | `mocks.MockUserRepository`, `mocks.MockRoleRepository`, `mocks.MockTripRepository` |
+| `model` | pure functions (snapshot builders, payload types) | none |
+| `dto/response` | pure mapping (camelCase output) | none |
+| `service` | mock repository | `mocks.MockUserRepository`, `mocks.MockRoleRepository`, `mocks.MockTripRepository`, `mocks.MockRouteRepository`, `mocks.MockVehicleRepository` |
 | `handler` | mock service | `mocks.MockAuthService`, `mocks.MockUserService`, `mocks.MockTripService` |
 | `middleware` | stub auth context | none |
 | `repository` | live Postgres | none |
@@ -54,5 +56,7 @@ make seed
 
 - Migrations: `migrations/` via goose (`make migrate-up`).
 - jsonb columns: model field type is `jsonb.JSON[T]` (`internal/shared/jsonb`) with a plain payload type `T` (e.g. `model.LocalizedText`, `model.TripSnapshot`); never add `Scan`/`Value` to payload types. Read via `.Data`, build via `jsonb.New(v)`.
+- jsonb keys are snake_case (same as SQL columns and seed `jsonb_build_object` keys), so payload `json:` tags are snake_case. API output is camelCase via response DTOs — never return a model or payload type directly. Repository tests must read at least one row written by raw SQL to catch tag/key drift.
+- Enum columns are named for what they classify in their own table — `status`, `type`, `kind`, … — never prefixed with the table name (`route_stops.type`, not `stop_type`). Keep a prefix only when it names a different thing than the row itself: a second enum next to `status` (`bookings.payment_status`), a group of related columns (`promotions.discount_type` / `discount_value`), or a polymorphic reference (`audit_logs.entity_type` / `entity_id`).
 - Seed: `migrations/*_seed_data.sql` goose migration, applied via `make migrate-up` or re-applied via `make seed` (goose redo).
 - 18 tables; only `users` and `roles` have service/handler code so far.

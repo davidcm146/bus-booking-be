@@ -1,8 +1,8 @@
 package main
 
 import (
+	"context"
 	"log"
-	"os"
 	"os/signal"
 	"syscall"
 
@@ -24,19 +24,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to initialize application: %v", err)
 	}
-	defer application.Shutdown()
 
 	// Graceful shutdown on OS signal
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 
-	// Use goRoutine to run the server to avoid blocking the main thread
-	go func() {
-		if err := application.Run(); err != nil {
-			log.Fatalf("Server error: %v", err)
-		}
-	}()
-
-	<-quit
-	log.Println("Shutting down server...")
+	err = application.Run(ctx)
+	application.Shutdown()
+	if err != nil {
+		log.Fatalf("Server error: %v", err)
+	}
 }

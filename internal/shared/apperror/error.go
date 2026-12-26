@@ -47,12 +47,13 @@ func New(code string, key constant.MsgKey, httpStatus int) *AppError {
 // --- Predefined sentinel errors ---
 
 var (
-	ErrNotFound     = New(constant.CodeNotFoundError, i18n.KeyErrorResourceNotFound, http.StatusNotFound)
-	ErrBadRequest   = New(constant.CodeBadRequestError, i18n.KeyErrorBadRequest, http.StatusBadRequest)
-	ErrInternal     = New(constant.CodeInternalError, i18n.KeyErrorInternal, http.StatusInternalServerError)
-	ErrConflict     = New(constant.CodeConflictError, i18n.KeyErrorResourceConflict, http.StatusConflict)
-	ErrUnauthorized = New(constant.CodeUnauthorized, i18n.KeyErrorUnauthorized, http.StatusUnauthorized)
-	ErrForbidden    = New(constant.CodeForbidden, i18n.KeyErrorForbidden, http.StatusForbidden)
+	ErrNotFound        = New(constant.CodeNotFoundError, i18n.KeyErrorResourceNotFound, http.StatusNotFound)
+	ErrBadRequest      = New(constant.CodeBadRequestError, i18n.KeyErrorBadRequest, http.StatusBadRequest)
+	ErrInternal        = New(constant.CodeInternalError, i18n.KeyErrorInternal, http.StatusInternalServerError)
+	ErrConflict        = New(constant.CodeConflictError, i18n.KeyErrorResourceConflict, http.StatusConflict)
+	ErrUnauthorized    = New(constant.CodeUnauthorized, i18n.KeyErrorUnauthorized, http.StatusUnauthorized)
+	ErrForbidden       = New(constant.CodeForbidden, i18n.KeyErrorForbidden, http.StatusForbidden)
+	ErrTooManyRequests = New(constant.CodeTooManyRequests, i18n.KeyErrorTooManyRequests, http.StatusTooManyRequests)
 )
 
 // --- Convenience constructors that customize the message key ---

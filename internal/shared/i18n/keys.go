@@ -12,6 +12,7 @@ const (
 	KeyErrorForbidden        = "error.forbidden"
 	KeyErrorValidationFailed = "error.validation_failed"
 	KeyErrorInvalidIDFormat  = "error.invalid_id_format"
+	KeyErrorTooManyRequests  = "error.too_many_requests"
 
 	KeyAuthMissingHeader       = "auth.missing_header"
 	KeyAuthInvalidFormat       = "auth.invalid_format"
@@ -44,6 +45,20 @@ const (
 	KeyBookingFailedCreate = "booking.failed_create"
 	KeyBookingFailedFind   = "booking.failed_find"
 	KeyBookingFailedFetch  = "booking.failed_fetch"
+	KeyBookingFailedUpdate = "booking.failed_update"
+	KeyBookingNotPending   = "booking.not_pending"
+	KeyTripNotBookable     = "trip.not_bookable"
+
+	KeySeatNotFound     = "seat.not_found"
+	KeySeatUnavailable  = "seat.unavailable"
+	KeySeatFailedFetch  = "seat.failed_fetch"
+	KeySeatFailedUpdate = "seat.failed_update"
+
+	KeyRouteNotFound   = "route.not_found"
+	KeyRouteFailedFind = "route.failed_find"
+
+	KeyVehicleNotFound   = "vehicle.not_found"
+	KeyVehicleFailedFind = "vehicle.failed_find"
 
 	KeyValidatorPhone          = "validator.phone"
 	KeyValidatorStrongPassword = "validator.strong_password"

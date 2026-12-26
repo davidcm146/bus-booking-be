@@ -50,8 +50,8 @@ func TestBookingHandler_Create(t *testing.T) {
 	payload := request.CreateBookingRequest{
 		TripID: 10,
 		Seats: []request.BookingSeatRequest{
-			{SeatLabel: "A1", Price: 250000},
-			{SeatLabel: "A2", Price: 250000},
+			{SeatNo: "A1", Floor: 1},
+			{SeatNo: "A2", Floor: 1},
 		},
 		ContactInfo: request.BookingContactInfoRequest{
 			Name:  "John Doe",
@@ -89,4 +89,31 @@ func TestBookingHandler_GetByIDOrCode(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	svc.AssertExpectations(t)
+}
+
+func TestBookingHandler_Create_InvalidSeats(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"no seats", `{"tripId": 10, "seats": []}`},
+		{"duplicate seat", `{"tripId": 10, "seats": [{"seatNo": "A1", "floor": 1}, {"seatNo": "A1", "floor": 1}]}`},
+		{"missing floor", `{"tripId": 10, "seats": [{"seatNo": "A1"}]}`},
+		{"missing seat number", `{"tripId": 10, "seats": [{"floor": 1}]}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := new(mocks.MockBookingService)
+			r := newBookingRouter(handler.NewBookingHandler(svc))
+
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/bookings", bytes.NewBufferString(tt.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+
+			require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+			svc.AssertNotCalled(t, "CreateBooking")
+		})
+	}
 }

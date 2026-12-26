@@ -52,3 +52,7 @@ func (m *MockBookingService) GetMyBookings(ctx context.Context) ([]response.Book
 	}
 	return ret.Get(0).([]response.BookingResponse), ret.Error(1)
 }
+
+func (m *MockBookingService) ConfirmBooking(ctx context.Context, id int) error {
+	return m.Called(ctx, id).Error(0)
+}

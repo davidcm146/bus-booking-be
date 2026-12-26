@@ -2,6 +2,7 @@ package response
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/davidcm146/bus-booking-be/internal/shared/apperror"
@@ -46,7 +47,11 @@ func Error(c *gin.Context, err error) {
 	ctx := c.Request.Context()
 
 	var appErr *apperror.AppError
-	if errors.As(err, &appErr) {
+	isAppErr := errors.As(err, &appErr)
+	if !isAppErr || appErr.HTTPStatus >= http.StatusInternalServerError {
+		slog.ErrorContext(ctx, "request failed", "method", c.Request.Method, "route", c.FullPath(), "error", err)
+	}
+	if isAppErr {
 		c.JSON(appErr.HTTPStatus, APIResponse{
 			Success: false,
 			Error: gin.H{

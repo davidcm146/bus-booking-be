@@ -1,5 +1,7 @@
 package constant
 
+import "time"
+
 // --- MsgKey is a typed key for i18n message lookup ---
 type MsgKey string
 
@@ -37,6 +39,7 @@ const (
 	CodeConflictError   = "CONFLICT"
 	CodeUnauthorized    = "UNAUTHORIZED"
 	CodeForbidden       = "FORBIDDEN"
+	CodeTooManyRequests = "TOO_MANY_REQUESTS"
 )
 
 // --- Business time zone (Vietnam has no DST, so a fixed UTC+7 offset is exact) ---
@@ -52,6 +55,14 @@ const (
 	MaxTripPageSize     = 100
 )
 
+// --- Booking ---
+const (
+	SeatHoldDuration      = 20 * time.Minute
+	BookingExpiryInterval = 30 * time.Second
+	BookingExpiryBatch    = 100
+	LockBookingExpiry     = 7001 // pg advisory lock id
+)
+
 // --- Administrative area search ---
 const (
 	DefaultAreaPageSize = 25
@@ -64,4 +75,11 @@ const (
 	PgCodeUniqueViolation     = "23505"
 	PgCodeCheckViolation      = "23514"
 	PgCodeInvalidText         = "22P02"
+)
+
+const (
+	AuthRateEvery    = 6 * time.Second // 10 lần/phút
+	AuthRateBurst    = 5
+	BookingRateEvery = 3 * time.Second // 20 lần/phút
+	BookingRateBurst = 10
 )

@@ -21,3 +21,14 @@ func TestEscapeLike(t *testing.T) {
 		})
 	}
 }
+
+func TestGenerateBookingCode(t *testing.T) {
+	const n = 1000
+	codes := make(map[string]struct{}, n)
+	for range n {
+		code := GenerateBookingCode()
+		require.Regexp(t, `^BB-[A-HJ-NP-Z2-9]{6}$`, code)
+		codes[code] = struct{}{}
+	}
+	require.GreaterOrEqual(t, len(codes), n-1, "codes must not repeat when generated back to back")
+}

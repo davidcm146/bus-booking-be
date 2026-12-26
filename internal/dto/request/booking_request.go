@@ -1,12 +1,10 @@
 package request
 
-// BookingSeatRequest holds seat reservation parameters.
+// BookingSeatRequest identifies one seat to book. The price is set by the
+// server from the trip, never taken from the client.
 type BookingSeatRequest struct {
-	SeatLabel string `json:"seatLabel" binding:"required"`
-	Deck      string `json:"deck"`
-	Price     int64  `json:"price"`
-	Name      string `json:"name"`
-	Email     string `json:"email"`
+	SeatNo string `json:"seatNo" binding:"required"`
+	Floor  int    `json:"floor" binding:"required,gte=1"`
 }
 
 // BookingContactInfoRequest holds primary contact information for a booking.
@@ -19,7 +17,7 @@ type BookingContactInfoRequest struct {
 // CreateBookingRequest is the payload for creating a new booking.
 type CreateBookingRequest struct {
 	TripID        int                       `json:"tripId" binding:"required"`
-	Seats         []BookingSeatRequest      `json:"seats" binding:"required,min=1"`
+	Seats         []BookingSeatRequest      `json:"seats" binding:"required,min=1,unique=SeatNo,dive"`
 	ContactInfo   BookingContactInfoRequest `json:"contactInfo"`
 	PaymentMethod string                    `json:"paymentMethod"`
 }

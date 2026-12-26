@@ -6,6 +6,7 @@ import (
 	"github.com/davidcm146/bus-booking-be/internal/handler"
 	"github.com/davidcm146/bus-booking-be/internal/middleware"
 	"github.com/davidcm146/bus-booking-be/internal/model"
+	"github.com/davidcm146/bus-booking-be/internal/shared/constant"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 )
@@ -54,9 +55,10 @@ func New(h *Handlers, jwtSecret string, corsOrigins []string) *gin.Engine {
 
 func registerAuthRoutes(rg *gin.RouterGroup, h *handler.AuthHandler, jwtSecret string) {
 	auth := rg.Group("/auth")
+	limit := middleware.RateLimit(constant.AuthRateEvery, constant.AuthRateBurst)
 	{
-		auth.POST("/signup", h.Signup)
-		auth.POST("/login", h.Login)
+		auth.POST("/signup", limit, h.Signup)
+		auth.POST("/login", limit, h.Login)
 		auth.GET("/me", middleware.AuthMiddleware(jwtSecret), h.Me)
 		auth.PUT("/me", middleware.AuthMiddleware(jwtSecret), h.UpdateMe)
 		auth.GET("/google", h.GoogleRedirect)
@@ -97,7 +99,8 @@ func registerAdministrativeAreaRoutes(rg *gin.RouterGroup, h *handler.Administra
 func registerBookingRoutes(rg *gin.RouterGroup, h *handler.BookingHandler, jwtSecret string) {
 	bookings := rg.Group("/bookings")
 	{
-		bookings.POST("", middleware.OptionalAuthMiddleware(jwtSecret), h.Create)
+		bookings.POST("", middleware.RateLimit(constant.BookingRateEvery, constant.BookingRateBurst),
+			middleware.OptionalAuthMiddleware(jwtSecret), h.Create)
 		bookings.GET("/my", middleware.AuthMiddleware(jwtSecret), h.GetMy)
 		bookings.GET("/:id", h.GetByIDOrCode)
 	}

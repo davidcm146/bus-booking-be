@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"crypto/rand"
 	"strings"
 	"time"
 	"unicode"
@@ -10,7 +11,8 @@ import (
 	"github.com/davidcm146/bus-booking-be/internal/shared/i18n"
 )
 
-var businessLocation = time.FixedZone(constant.BusinessTimeZoneName, constant.BusinessTimeZoneOffset)
+// BusinessLocation is Asia/Ho_Chi_Minh (UTC+7, no DST); all local dates and snapshot times use it.
+var BusinessLocation = time.FixedZone(constant.BusinessTimeZoneName, constant.BusinessTimeZoneOffset)
 
 func DeferString(s *string) string {
 	if s == nil {
@@ -20,7 +22,7 @@ func DeferString(s *string) string {
 }
 
 func ParseLocalDay(value string) (time.Time, error) {
-	day, err := time.ParseInLocation(constant.DateLayout, value, businessLocation)
+	day, err := time.ParseInLocation(constant.DateLayout, value, BusinessLocation)
 	if err != nil {
 		return time.Time{}, apperror.BadRequest(i18n.KeyErrorBadRequest)
 	}
@@ -71,9 +73,9 @@ const bookingCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 // GenerateBookingCode generates a short, readable reference code e.g. "BB-X7K92M".
 func GenerateBookingCode() string {
 	b := make([]byte, 6)
-	now := time.Now().UnixNano()
+	rand.Read(b)
 	for i := range b {
-		b[i] = bookingCodeAlphabet[(int(now>>(i*5))+i)%len(bookingCodeAlphabet)]
+		b[i] = bookingCodeAlphabet[int(b[i])%len(bookingCodeAlphabet)]
 	}
 	return "BB-" + string(b)
 }

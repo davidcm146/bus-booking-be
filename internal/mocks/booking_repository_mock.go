@@ -2,6 +2,7 @@ package mocks
 
 import (
 	"context"
+	"time"
 
 	"github.com/davidcm146/bus-booking-be/internal/model"
 	"github.com/stretchr/testify/mock"
@@ -38,4 +39,21 @@ func (m *MockBookingRepository) FindByUserID(ctx context.Context, userID int) ([
 		return nil, ret.Error(1)
 	}
 	return ret.Get(0).([]model.Booking), ret.Error(1)
+}
+
+func (m *MockBookingRepository) LockByID(ctx context.Context, id int) (*model.Booking, error) {
+	ret := m.Called(ctx, id)
+	if ret.Get(0) == nil {
+		return nil, ret.Error(1)
+	}
+	return ret.Get(0).(*model.Booking), ret.Error(1)
+}
+
+func (m *MockBookingRepository) UpdateStatus(ctx context.Context, b *model.Booking) error {
+	return m.Called(ctx, b).Error(0)
+}
+
+func (m *MockBookingRepository) ReleaseExpired(ctx context.Context, now time.Time, limit int) (int, error) {
+	ret := m.Called(ctx, now, limit)
+	return ret.Int(0), ret.Error(1)
 }

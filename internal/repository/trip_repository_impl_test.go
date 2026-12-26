@@ -148,3 +148,35 @@ func TestTripRepository_FindByID(t *testing.T) {
 		requireAppError(t, err, 404, i18n.KeyTripNotFound)
 	})
 }
+
+// Guards against json tags drifting from the keys the seed SQL writes.
+func TestTripRepository_ReadsSeedShapedSnapshot(t *testing.T) {
+	db := newTestDB(t)
+	repo := NewTripRepository(db)
+
+	var id int
+	require.NoError(t, db.Raw(`
+		INSERT INTO trips (operator_id, route_id, vehicle_id, origin_id, destination_id,
+		                   departure_time, base_price, status, searchable_snapshot)
+		VALUES (1, 1, 1, 1, 2, '2099-03-01 08:00+07', 300000, 'scheduled', jsonb_build_object(
+			'operator',    jsonb_build_object('id', 1, 'code', 'phuong-trang', 'logo_url', 'https://x/logo.png'),
+			'origin',      jsonb_build_object('location_id', 76, 'city', jsonb_build_object('id', 28)),
+			'destination', jsonb_build_object('location_id', 64),
+			'route',       jsonb_build_object('id', 29, 'distance_km', 300, 'duration_minutes', 420, 'stops_count', 4),
+			'vehicle',     jsonb_build_object('id', 17, 'type', 'sleeper', 'total_seats', 40)))
+		RETURNING id`).Scan(&id).Error)
+	t.Cleanup(func() { require.NoError(t, db.Delete(&model.Trip{}, id).Error) })
+
+	trip, err := repo.FindByID(context.Background(), id)
+	require.NoError(t, err)
+
+	s := trip.SearchableSnapshot.Data
+	require.Equal(t, "https://x/logo.png", *s.Operator.LogoURL)
+	require.Equal(t, 76, s.Origin.LocationID)
+	require.Equal(t, 28, s.Origin.City.ID)
+	require.Equal(t, 64, s.Destination.LocationID)
+	require.Equal(t, 300.0, s.Route.DistanceKm)
+	require.Equal(t, 420, s.Route.DurationMinutes)
+	require.Equal(t, 4, s.Route.StopsCount)
+	require.Equal(t, 40, s.Vehicle.TotalSeats)
+}

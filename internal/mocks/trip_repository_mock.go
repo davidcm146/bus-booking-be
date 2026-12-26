@@ -21,6 +21,10 @@ func (m *MockTripRepository) Search(ctx context.Context, filter repository.TripS
 	return ret.Get(0).([]model.Trip), ret.Error(1)
 }
 
+func (m *MockTripRepository) AdjustSeatCounts(ctx context.Context, tripID int, d repository.SeatCountDelta) error {
+	return m.Called(ctx, tripID, d).Error(0)
+}
+
 func (m *MockTripRepository) FindByID(ctx context.Context, id int) (*model.Trip, error) {
 	ret := m.Called(ctx, id)
 	if ret.Get(0) == nil {

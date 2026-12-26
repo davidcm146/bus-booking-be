@@ -7,6 +7,7 @@ import (
 	"github.com/davidcm146/bus-booking-be/internal/model"
 	"github.com/davidcm146/bus-booking-be/internal/shared/apperror"
 	"github.com/davidcm146/bus-booking-be/internal/shared/constant"
+	"github.com/davidcm146/bus-booking-be/internal/shared/database"
 	"github.com/davidcm146/bus-booking-be/internal/shared/dberror"
 	"github.com/davidcm146/bus-booking-be/internal/shared/i18n"
 	"gorm.io/gorm"
@@ -73,4 +74,24 @@ func (r *tripRepositoryImpl) FindByID(ctx context.Context, id int) (*model.Trip,
 		return nil, dberror.Translate(err, i18n.KeyTripFailedFind)
 	}
 	return &trip, nil
+}
+
+// AdjustSeatCounts updates the counters copied from seat_inventories. Call it last in
+// the transaction: every booking of a trip shares this row, so its lock must stay short.
+func (r *tripRepositoryImpl) AdjustSeatCounts(ctx context.Context, tripID int, d SeatCountDelta) error {
+	res := database.DB(ctx, r.db).Model(&model.Trip{}).
+		Where("id = ? AND available_seats_count + ? >= 0 AND held_seats_count + ? >= 0 AND booked_seats_count + ? >= 0",
+			tripID, d.Available, d.Held, d.Booked).
+		Updates(map[string]any{
+			"available_seats_count": gorm.Expr("available_seats_count + ?", d.Available),
+			"held_seats_count":      gorm.Expr("held_seats_count + ?", d.Held),
+			"booked_seats_count":    gorm.Expr("booked_seats_count + ?", d.Booked),
+		})
+	if res.Error != nil {
+		return dberror.Translate(res.Error, i18n.KeySeatFailedUpdate)
+	}
+	if res.RowsAffected == 0 {
+		return apperror.Conflict(i18n.KeySeatUnavailable)
+	}
+	return nil
 }

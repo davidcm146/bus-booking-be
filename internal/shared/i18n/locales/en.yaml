@@ -9,6 +9,7 @@ error:
   forbidden: "Forbidden"
   validation_failed: "Validation failed"
   invalid_id_format: "Invalid ID format"
+  too_many_requests: "Too many requests, please try again shortly"
 
 auth:
   missing_header: "Missing authorization header"
@@ -38,6 +39,7 @@ trip:
   not_found: "Trip not found"
   failed_find: "Failed to find trip"
   failed_fetch: "Failed to search trips"
+  not_bookable: "This trip is no longer open for booking"
 
 administrative_area:
   failed_fetch: "Failed to fetch administrative areas"
@@ -47,6 +49,14 @@ booking:
   failed_create: "Failed to create booking"
   failed_find: "Failed to find booking"
   failed_fetch: "Failed to fetch bookings"
+  failed_update: "Failed to update booking"
+  not_pending: "Booking has expired or was already processed"
+
+seat:
+  not_found: "Seat does not exist on this trip"
+  unavailable: "Seat is no longer available"
+  failed_fetch: "Failed to fetch seats"
+  failed_update: "Failed to update seats"
 
 validator:
   phone: "{{.Field}} must be a valid phone number (9-15 digits, optional + prefix)"
@@ -80,3 +90,11 @@ validator:
   required_with: "{{.Field}} is required when the specified field is present"
   eqfield: "{{.Field}} must be equal to {{.Param}}"
   nefield: "{{.Field}} must not be equal to {{.Param}}"
+
+route:
+  not_found: "Route not found"
+  failed_find: "Failed to find route"
+
+vehicle:
+  not_found: "Vehicle not found"
+  failed_find: "Failed to find vehicle"

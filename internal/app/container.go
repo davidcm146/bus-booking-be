@@ -4,6 +4,7 @@ import (
 	"github.com/davidcm146/bus-booking-be/configs"
 	"github.com/davidcm146/bus-booking-be/internal/module"
 	"github.com/davidcm146/bus-booking-be/internal/router"
+	"github.com/davidcm146/bus-booking-be/internal/worker"
 	"gorm.io/gorm"
 )
 
@@ -36,6 +37,13 @@ func NewContainer(db *gorm.DB, cfg *configs.Config) *Container {
 	}
 
 	return c
+}
+
+// Workers returns the background jobs to run next to the HTTP server.
+func (c *Container) Workers() []worker.Worker {
+	return []worker.Worker{
+		c.booking.Expiry,
+	}
 }
 
 func (c *Container) Handlers() *router.Handlers {

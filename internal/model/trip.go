@@ -66,16 +66,18 @@ type SnapshotEndpoint struct {
 }
 
 type SnapshotRoute struct {
-	ID              int           `json:"id"`
-	Name            LocalizedText `json:"name"`
-	DistanceKm      float64       `json:"distance_km"`
-	DurationMinutes int           `json:"duration_minutes"`
-	StopsCount      int           `json:"stops_count"`
+	ID              int                 `json:"id"`
+	Name            LocalizedText       `json:"name"`
+	DistanceKm      float64             `json:"distance_km"`
+	DurationMinutes int                 `json:"duration_minutes"`
+	StopsCount      int                 `json:"stops_count"`
+	Stops           []RouteSnapshotStop `json:"stops,omitempty"`
 }
 
 type SnapshotVehicle struct {
-	ID         int             `json:"id"`
-	Type       string          `json:"type"`
-	TotalSeats int             `json:"total_seats"`
-	Amenities  map[string]bool `json:"amenities"`
+	ID          int             `json:"id"`
+	Type        string          `json:"type"`
+	TotalSeats  int             `json:"total_seats"`
+	Amenities   map[string]bool `json:"amenities"`
+	PlateNumber string          `json:"plate_number,omitempty"`
 }

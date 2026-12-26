@@ -6,61 +6,156 @@ import (
 	"time"
 
 	"github.com/davidcm146/bus-booking-be/internal/dto/request"
+	"github.com/davidcm146/bus-booking-be/internal/dto/response"
 	"github.com/davidcm146/bus-booking-be/internal/mocks"
 	"github.com/davidcm146/bus-booking-be/internal/model"
+	"github.com/davidcm146/bus-booking-be/internal/repository"
 	"github.com/davidcm146/bus-booking-be/internal/service"
+	"github.com/davidcm146/bus-booking-be/internal/shared/apperror"
 	"github.com/davidcm146/bus-booking-be/internal/shared/auth"
+	"github.com/davidcm146/bus-booking-be/internal/shared/constant"
+	"github.com/davidcm146/bus-booking-be/internal/shared/i18n"
+	"github.com/davidcm146/bus-booking-be/internal/shared/jsonb"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
-func TestBookingService_CreateBooking(t *testing.T) {
-	bookingRepo := new(mocks.MockBookingRepository)
-	tripRepo := new(mocks.MockTripRepository)
-	svc := service.NewBookingService(bookingRepo, tripRepo)
+type bookingMocks struct {
+	booking *mocks.MockBookingRepository
+	trip    *mocks.MockTripRepository
+	seat    *mocks.MockSeatInventoryRepository
+	route   *mocks.MockRouteRepository
+	vehicle *mocks.MockVehicleRepository
+}
 
-	trip := &model.Trip{
-		ID:         10,
-		OperatorID: 2,
-		BasePrice:  250000,
+func newBookingSvc() (service.BookingService, bookingMocks) {
+	m := bookingMocks{
+		booking: new(mocks.MockBookingRepository),
+		trip:    new(mocks.MockTripRepository),
+		seat:    new(mocks.MockSeatInventoryRepository),
+		route:   new(mocks.MockRouteRepository),
+		vehicle: new(mocks.MockVehicleRepository),
 	}
+	return service.NewBookingService(mocks.FakeTxManager{}, m.booking, m.trip, m.seat, m.route, m.vehicle), m
+}
 
-	tripRepo.On("FindByID", mock.Anything, 10).Return(trip, nil)
-	bookingRepo.On("Create", mock.Anything, mock.MatchedBy(func(b *model.Booking) bool {
-		return b.TripID == 10 &&
-			b.TotalAmount == 500000 &&
-			b.BookedSeatsCount == 2 &&
-			b.UserID != nil && *b.UserID == 42
-	})).Return(nil)
-
-	ctx := auth.WithContext(context.Background(), &auth.Context{UserID: 42, Role: "passenger"})
+func TestBookingService_CreateBooking(t *testing.T) {
+	trip := &model.Trip{ID: 10, OperatorID: 2, RouteID: 7, VehicleID: 5, BasePrice: 250000, Status: model.TripStatusScheduled, DepartureTime: time.Now().Add(24 * time.Hour)}
+	floor1, floor2 := 1, 2
+	inventory := []model.SeatInventory{{SeatNo: "A1", Floor: &floor1, Price: 250000}, {SeatNo: "B1", Floor: &floor2, Price: 300000}}
+	route := &model.Route{ID: 7, RouteSnapshot: jsonb.New(model.RouteSnapshot{Stops: []model.RouteSnapshotStop{
+		{Order: 1, LocationID: 10, Type: model.StopTypePickup},
+		{Order: 2, LocationID: 20, Type: model.StopTypeDropoff},
+	}})}
+	vehicle := &model.Vehicle{ID: 5, PlateNumber: "51B-12345", Type: "limousine", TotalSeats: 22}
 	req := request.CreateBookingRequest{
 		TripID: 10,
-		Seats: []request.BookingSeatRequest{
-			{SeatLabel: "A1", Price: 250000, Name: "Alice"},
-			{SeatLabel: "A2", Price: 250000, Name: "Bob"},
-		},
+		Seats:  []request.BookingSeatRequest{{SeatNo: "A1", Floor: 1}, {SeatNo: "B1", Floor: 2}},
 		ContactInfo: request.BookingContactInfoRequest{
 			Name:  "Alice",
 			Phone: "0901234567",
 			Email: "alice@example.com",
 		},
 	}
+	ctx := auth.WithContext(context.Background(), &auth.Context{UserID: 42, Role: "passenger"})
 
-	resp, err := svc.CreateBooking(ctx, req)
-	require.NoError(t, err)
-	require.NotNil(t, resp)
-	require.Equal(t, int64(500000), resp.TotalAmount)
-	require.Equal(t, 2, resp.BookedSeatsCount)
-	require.NotEmpty(t, resp.BookingCode)
-	bookingRepo.AssertExpectations(t)
-	tripRepo.AssertExpectations(t)
+	t.Run("snapshots the trip and holds the seats at inventory prices", func(t *testing.T) {
+		svc, m := newBookingSvc()
+		m.trip.On("FindByID", mock.Anything, 10).Return(trip, nil)
+		m.route.On("FindByID", mock.Anything, 7).Return(route, nil)
+		m.vehicle.On("FindByID", mock.Anything, 5).Return(vehicle, nil)
+		m.seat.On("FindByTripAndSeatNos", mock.Anything, 10, []string{"A1", "B1"}).Return(inventory, nil)
+		m.booking.On("Create", mock.Anything, mock.MatchedBy(func(b *model.Booking) bool {
+			snap := b.TripSnapshot.Data
+			return b.TripID == 10 && b.OperatorID == 2 &&
+				b.Status == model.BookingStatusPending && b.PaymentStatus == model.PaymentStatusPending && b.ExpiredAt != nil &&
+				b.TotalAmount == 550000 && b.BookedSeatsCount == 2 &&
+				b.UserID != nil && *b.UserID == 42 &&
+				snap.TripID == 10 && snap.Vehicle.PlateNumber == "51B-12345" && len(snap.Route.Stops) == 2
+		})).Return(nil)
+		m.seat.On("Hold", mock.Anything, mock.MatchedBy(func(h repository.SeatHold) bool {
+			return h.TripID == 10 && len(h.SeatNos) == 2 && *h.UserID == 42
+		})).Return(nil)
+		m.trip.On("AdjustSeatCounts", mock.Anything, 10, repository.SeatCountDelta{Available: -2, Held: 2}).Return(nil)
+
+		resp, err := svc.CreateBooking(ctx, req)
+
+		require.NoError(t, err)
+		require.Equal(t, int64(550000), resp.TotalAmount)
+		require.Equal(t, []response.BookingSeatResponse{
+			{SeatNo: "A1", Floor: 1, Price: 250000},
+			{SeatNo: "B1", Floor: 2, Price: 300000},
+		}, resp.Seats)
+		require.Equal(t, "51B-12345", resp.Trip.Vehicle.PlateNumber)
+		require.NotEmpty(t, resp.BookingCode)
+		require.Equal(t, resp.CreatedAt.Add(constant.SeatHoldDuration), *resp.ExpiredAt)
+		m.booking.AssertExpectations(t)
+		m.seat.AssertExpectations(t)
+		m.trip.AssertExpectations(t)
+	})
+
+	t.Run("a taken seat is a conflict and leaves the counters alone", func(t *testing.T) {
+		svc, m := newBookingSvc()
+		m.trip.On("FindByID", mock.Anything, 10).Return(trip, nil)
+		m.route.On("FindByID", mock.Anything, 7).Return(route, nil)
+		m.vehicle.On("FindByID", mock.Anything, 5).Return(vehicle, nil)
+		m.seat.On("FindByTripAndSeatNos", mock.Anything, 10, mock.Anything).Return(inventory, nil)
+		m.booking.On("Create", mock.Anything, mock.Anything).Return(nil)
+		m.seat.On("Hold", mock.Anything, mock.Anything).Return(apperror.Conflict(i18n.KeySeatUnavailable))
+
+		_, err := svc.CreateBooking(ctx, req)
+
+		require.ErrorContains(t, err, i18n.KeySeatUnavailable)
+		m.trip.AssertNotCalled(t, "AdjustSeatCounts", mock.Anything, mock.Anything, mock.Anything)
+	})
+
+	t.Run("a departed trip cannot be booked", func(t *testing.T) {
+		svc, m := newBookingSvc()
+		departed := *trip
+		departed.DepartureTime = time.Now().Add(-time.Minute)
+		m.trip.On("FindByID", mock.Anything, 10).Return(&departed, nil)
+
+		_, err := svc.CreateBooking(ctx, req)
+
+		require.ErrorContains(t, err, i18n.KeyTripNotBookable)
+	})
+
+	lookupFailures := []struct {
+		name  string
+		setup func(m bookingMocks)
+	}{
+		{"trip not found", func(m bookingMocks) {
+			m.trip.On("FindByID", mock.Anything, 10).Return(nil, apperror.NotFound(i18n.KeyTripNotFound))
+		}},
+		{"route not found", func(m bookingMocks) {
+			m.trip.On("FindByID", mock.Anything, 10).Return(trip, nil)
+			m.route.On("FindByID", mock.Anything, 7).Return(nil, apperror.NotFound(i18n.KeyRouteNotFound))
+		}},
+		{"vehicle not found", func(m bookingMocks) {
+			m.trip.On("FindByID", mock.Anything, 10).Return(trip, nil)
+			m.route.On("FindByID", mock.Anything, 7).Return(route, nil)
+			m.vehicle.On("FindByID", mock.Anything, 5).Return(nil, apperror.NotFound(i18n.KeyVehicleNotFound))
+		}},
+	}
+	for _, tt := range lookupFailures {
+		t.Run(tt.name+" creates nothing", func(t *testing.T) {
+			svc, m := newBookingSvc()
+			tt.setup(m)
+
+			resp, err := svc.CreateBooking(ctx, req)
+
+			require.Nil(t, resp)
+			appErr, ok := err.(*apperror.AppError)
+			require.True(t, ok)
+			require.Equal(t, 404, appErr.HTTPStatus)
+			m.booking.AssertNotCalled(t, "Create")
+		})
+	}
 }
 
 func TestBookingService_GetMyBookings(t *testing.T) {
-	bookingRepo := new(mocks.MockBookingRepository)
-	tripRepo := new(mocks.MockTripRepository)
-	svc := service.NewBookingService(bookingRepo, tripRepo)
+	svc, m := newBookingSvc()
+	bookingRepo := m.booking
 
 	bookings := []model.Booking{
 		{ID: 1, BookingCode: "BB-111111", TotalAmount: 250000, CreatedAt: time.Now()},
