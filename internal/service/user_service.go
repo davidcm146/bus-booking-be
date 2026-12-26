@@ -13,7 +13,7 @@ import (
 type UserService interface {
 	CreateUser(ctx context.Context, req request.CreateUserRequest) (*response.UserResponse, error)
 	GetUserByID(ctx context.Context, id int) (*response.UserResponse, error)
-	GetAllUsers(ctx context.Context) ([]response.UserResponse, error)
+	GetAllUsers(ctx context.Context, req request.PageRequest) ([]response.UserResponse, error)
 	UpdateUser(ctx context.Context, id int, req request.UpdateUserRequest) (*response.UserResponse, error)
 	DeleteUser(ctx context.Context, id int) error
 }

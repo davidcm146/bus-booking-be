@@ -1,12 +1,14 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/davidcm146/bus-booking-be/internal/model"
+	"github.com/davidcm146/bus-booking-be/internal/shared/apperror"
 	"github.com/davidcm146/bus-booking-be/internal/shared/auth"
 	"github.com/davidcm146/bus-booking-be/internal/shared/i18n"
 	"github.com/davidcm146/bus-booking-be/internal/utils"
@@ -133,26 +135,65 @@ func TestAuthMiddleware_StoredLanguage(t *testing.T) {
 	})
 }
 
-func TestRequireRole(t *testing.T) {
-	adminToken, err := utils.GenerateToken(1, "admin", "en", mwSecret, time.Hour)
+func TestOptionalAuthMiddleware(t *testing.T) {
+	valid, err := utils.GenerateToken(5, "passenger", "en", mwSecret, time.Hour)
 	require.NoError(t, err)
-	passengerToken, err := utils.GenerateToken(2, "passenger", "en", mwSecret, time.Hour)
+	expired, err := utils.GenerateToken(5, "passenger", "en", mwSecret, -time.Hour)
 	require.NoError(t, err)
 
 	tests := []struct {
 		name       string
 		authHeader string
 		wantStatus int
+		wantUser   bool
 	}{
-		{"allowed role", "Bearer " + adminToken, http.StatusOK},
-		{"other role is forbidden", "Bearer " + passengerToken, http.StatusForbidden},
-		{"no token is unauthorized", "", http.StatusUnauthorized},
+		{"no token is a guest", "", http.StatusOK, false},
+		{"valid token is the user", "Bearer " + valid, http.StatusOK, true},
+		{"expired token is rejected, not a guest", "Bearer " + expired, http.StatusUnauthorized, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sawUser := false
+			r := gin.New()
+			r.GET("/", OptionalAuthMiddleware(mwSecret), func(c *gin.Context) {
+				_, sawUser = auth.FromContext(c.Request.Context())
+			})
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			if tt.authHeader != "" {
+				req.Header.Set("Authorization", tt.authHeader)
+			}
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+
+			require.Equal(t, tt.wantStatus, rec.Code)
+			require.Equal(t, tt.wantUser, sawUser)
+		})
+	}
+}
+
+func TestRequireRole(t *testing.T) {
+	adminToken, err := utils.GenerateToken(1, "admin", "en", mwSecret, time.Hour)
+	require.NoError(t, err)
+
+	tests := []struct {
+		name        string
+		authHeader  string
+		currentRole model.UserRole
+		lookupErr   error
+		wantStatus  int
+	}{
+		{"allowed role", "Bearer " + adminToken, model.RoleAdmin, nil, http.StatusOK},
+		{"demoted admin with an old admin token is forbidden", "Bearer " + adminToken, model.RolePassenger, nil, http.StatusForbidden},
+		{"deleted admin with an old admin token is unauthorized", "Bearer " + adminToken, "", apperror.ErrNotFound, http.StatusUnauthorized},
+		{"failed lookup lets nobody in", "Bearer " + adminToken, "", apperror.ErrInternal, http.StatusInternalServerError},
+		{"no token is unauthorized", "", model.RoleAdmin, nil, http.StatusUnauthorized},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			lookup := func(context.Context, int) (model.UserRole, error) { return tt.currentRole, tt.lookupErr }
 			r := gin.New()
-			r.GET("/admin", AuthMiddleware(mwSecret), RequireRole(model.RoleAdmin), func(c *gin.Context) {
+			r.GET("/admin", AuthMiddleware(mwSecret), RequireRole(lookup, model.RoleAdmin), func(c *gin.Context) {
 				c.JSON(http.StatusOK, gin.H{"ok": true})
 			})
 
@@ -170,7 +211,7 @@ func TestRequireRole(t *testing.T) {
 
 func TestRequireRole_WithoutAuthMiddleware(t *testing.T) {
 	r := gin.New()
-	r.GET("/admin", RequireRole(model.RoleAdmin), func(c *gin.Context) {
+	r.GET("/admin", RequireRole(nil, model.RoleAdmin), func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"ok": true})
 	})
 

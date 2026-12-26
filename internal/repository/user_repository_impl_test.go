@@ -177,7 +177,7 @@ func TestUserRepository_FindAll_ExcludesDeleted(t *testing.T) {
 	require.NoError(t, repo.Create(ctx, gone))
 	require.NoError(t, repo.Delete(ctx, gone.ID))
 
-	users, err := repo.FindAll(ctx)
+	users, err := repo.FindAll(ctx, 1000, 0)
 	require.NoError(t, err)
 
 	ids := make([]int, len(users))

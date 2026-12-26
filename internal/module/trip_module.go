@@ -12,7 +12,7 @@ type TripModule struct {
 }
 
 func NewTripModule(db *gorm.DB) *TripModule {
-	svc := service.NewTripService(repository.NewTripRepository(db))
+	svc := service.NewTripService(repository.NewTripRepository(db), repository.NewSeatInventoryRepository(db))
 	return &TripModule{
 		Handler: handler.NewTripHandler(svc),
 	}

@@ -21,22 +21,6 @@ func (m *MockBookingService) CreateBooking(ctx context.Context, req request.Crea
 	return ret.Get(0).(*response.BookingResponse), ret.Error(1)
 }
 
-func (m *MockBookingService) GetBookingByID(ctx context.Context, id int) (*response.BookingResponse, error) {
-	ret := m.Called(ctx, id)
-	if ret.Get(0) == nil {
-		return nil, ret.Error(1)
-	}
-	return ret.Get(0).(*response.BookingResponse), ret.Error(1)
-}
-
-func (m *MockBookingService) GetBookingByCode(ctx context.Context, code string) (*response.BookingResponse, error) {
-	ret := m.Called(ctx, code)
-	if ret.Get(0) == nil {
-		return nil, ret.Error(1)
-	}
-	return ret.Get(0).(*response.BookingResponse), ret.Error(1)
-}
-
 func (m *MockBookingService) GetBookingByIDOrCode(ctx context.Context, identifier string) (*response.BookingResponse, error) {
 	ret := m.Called(ctx, identifier)
 	if ret.Get(0) == nil {
@@ -45,8 +29,8 @@ func (m *MockBookingService) GetBookingByIDOrCode(ctx context.Context, identifie
 	return ret.Get(0).(*response.BookingResponse), ret.Error(1)
 }
 
-func (m *MockBookingService) GetMyBookings(ctx context.Context) ([]response.BookingResponse, error) {
-	ret := m.Called(ctx)
+func (m *MockBookingService) GetMyBookings(ctx context.Context, req request.PageRequest) ([]response.BookingResponse, error) {
+	ret := m.Called(ctx, req)
 	if ret.Get(0) == nil {
 		return nil, ret.Error(1)
 	}
@@ -55,4 +39,24 @@ func (m *MockBookingService) GetMyBookings(ctx context.Context) ([]response.Book
 
 func (m *MockBookingService) ConfirmBooking(ctx context.Context, id int) error {
 	return m.Called(ctx, id).Error(0)
+}
+
+func (m *MockBookingService) MockPay(ctx context.Context, identifier string) (*response.BookingResponse, error) {
+	ret := m.Called(ctx, identifier)
+	if ret.Get(0) == nil {
+		return nil, ret.Error(1)
+	}
+	return ret.Get(0).(*response.BookingResponse), ret.Error(1)
+}
+
+func (m *MockBookingService) CancelBooking(ctx context.Context, identifier, phone string) error {
+	return m.Called(ctx, identifier, phone).Error(0)
+}
+
+func (m *MockBookingService) LookupBooking(ctx context.Context, req request.LookupBookingRequest) (*response.BookingResponse, error) {
+	ret := m.Called(ctx, req)
+	if ret.Get(0) == nil {
+		return nil, ret.Error(1)
+	}
+	return ret.Get(0).(*response.BookingResponse), ret.Error(1)
 }

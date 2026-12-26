@@ -28,3 +28,11 @@ func (m *MockTripService) GetTripByID(ctx context.Context, id int) (*response.Tr
 	}
 	return ret.Get(0).(*response.TripResponse), ret.Error(1)
 }
+
+func (m *MockTripService) GetTripSeats(ctx context.Context, id int) ([]response.SeatResponse, error) {
+	ret := m.Called(ctx, id)
+	if ret.Get(0) == nil {
+		return nil, ret.Error(1)
+	}
+	return ret.Get(0).([]response.SeatResponse), ret.Error(1)
+}

@@ -61,9 +61,9 @@ func (r *userRepositoryImpl) FindByPhone(ctx context.Context, phoneNumber string
 	return r.findOne(ctx, "users.phone = ?", phoneNumber)
 }
 
-func (r *userRepositoryImpl) FindAll(ctx context.Context) ([]model.User, error) {
+func (r *userRepositoryImpl) FindAll(ctx context.Context, limit, offset int) ([]model.User, error) {
 	var users []model.User
-	if err := r.active(ctx).Find(&users).Error; err != nil {
+	if err := r.active(ctx).Order("users.id").Limit(limit).Offset(offset).Find(&users).Error; err != nil {
 		return nil, dberror.Translate(err, i18n.KeyUserFailedFetch)
 	}
 	return users, nil

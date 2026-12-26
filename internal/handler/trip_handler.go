@@ -73,3 +73,28 @@ func (h *TripHandler) GetByID(c *gin.Context) {
 
 	response.Success(c, result)
 }
+
+// GetSeats godoc
+// @Summary      Get the seat map of a trip
+// @Tags         trips
+// @Produce      json
+// @Param        id  path  int  true  "Trip ID"
+// @Success      200  {array}  response.SeatResponse
+// @Failure      404
+// @Failure      422
+// @Router       /api/v1/trips/{id}/seats [get]
+func (h *TripHandler) GetSeats(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		response.ValidationError(c, i18n.T(c.Request.Context(), string(i18n.KeyErrorInvalidIDFormat), nil))
+		return
+	}
+
+	result, err := h.tripService.GetTripSeats(c.Request.Context(), id)
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+
+	response.Success(c, result)
+}

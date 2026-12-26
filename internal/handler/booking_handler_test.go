@@ -25,6 +25,7 @@ func newBookingRouter(h *handler.BookingHandler) *gin.Engine {
 	rg.POST("", h.Create)
 	rg.GET("/my", h.GetMy)
 	rg.GET("/:id", h.GetByIDOrCode)
+	rg.POST("/:id/cancel", h.Cancel)
 	return r
 }
 
@@ -91,7 +92,7 @@ func TestBookingHandler_GetByIDOrCode(t *testing.T) {
 	svc.AssertExpectations(t)
 }
 
-func TestBookingHandler_Create_InvalidSeats(t *testing.T) {
+func TestBookingHandler_Create_InvalidPayload(t *testing.T) {
 	tests := []struct {
 		name string
 		body string
@@ -100,6 +101,11 @@ func TestBookingHandler_Create_InvalidSeats(t *testing.T) {
 		{"duplicate seat", `{"tripId": 10, "seats": [{"seatNo": "A1", "floor": 1}, {"seatNo": "A1", "floor": 1}]}`},
 		{"missing floor", `{"tripId": 10, "seats": [{"seatNo": "A1"}]}`},
 		{"missing seat number", `{"tripId": 10, "seats": [{"floor": 1}]}`},
+		{"no contact info", `{"tripId": 10, "seats": [{"seatNo": "A1", "floor": 1}]}`},
+		{"no contact phone", `{"tripId": 10, "seats": [{"seatNo": "A1", "floor": 1}], "contactInfo": {"name": "A"}}`},
+		{"six seats", `{"tripId": 10, "contactInfo": {"name": "A", "phone": "0901234567"}, "seats": [
+			{"seatNo": "A1", "floor": 1}, {"seatNo": "A2", "floor": 1}, {"seatNo": "A3", "floor": 1},
+			{"seatNo": "A4", "floor": 1}, {"seatNo": "A5", "floor": 1}, {"seatNo": "A6", "floor": 1}]}`},
 	}
 
 	for _, tt := range tests {
@@ -114,6 +120,28 @@ func TestBookingHandler_Create_InvalidSeats(t *testing.T) {
 
 			require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
 			svc.AssertNotCalled(t, "CreateBooking")
+		})
+	}
+}
+
+func TestBookingHandler_Cancel(t *testing.T) {
+	tests := []struct {
+		name, body, wantPhone string
+	}{
+		{"signed-in user sends no body", "", ""},
+		{"guest sends the contact phone", `{"phone": "0901234567"}`, "0901234567"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := new(mocks.MockBookingService)
+			svc.On("CancelBooking", mock.Anything, "BB-ABC234", tt.wantPhone).Return(nil)
+
+			rec := httptest.NewRecorder()
+			newBookingRouter(handler.NewBookingHandler(svc)).ServeHTTP(rec,
+				httptest.NewRequest(http.MethodPost, "/api/v1/bookings/BB-ABC234/cancel", bytes.NewBufferString(tt.body)))
+
+			require.Equal(t, http.StatusNoContent, rec.Code)
+			svc.AssertExpectations(t)
 		})
 	}
 }

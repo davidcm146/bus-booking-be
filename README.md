@@ -37,8 +37,10 @@ cp .env.example .env
 
 | Variable | Default | Notes |
 |----------|---------|-------|
-| `APP_ENV` | `development` | `production`/`staging` switches logger to JSON and **requires** `JWT_SECRET` |
+| `APP_ENV` | `development` | `production`/`staging` switches logger to JSON, needs a `JWT_SECRET` of 32+ characters and refuses `PAYMENT_MOCK` |
 | `APP_PORT` | `8080` | HTTP listen port |
+| `TRUSTED_PROXIES` | — | comma-separated IPs/CIDRs of your reverse proxies; **set it behind a proxy**, or all users share one rate limit |
+| `PAYMENT_MOCK` | `false` | `true` lets users mark their own booking as paid (until a payment provider is added) |
 | `DB_HOST` | `localhost` | |
 | `DB_PORT` | `5432` | |
 | `DB_USER` | `postgres` | |
@@ -51,7 +53,7 @@ cp .env.example .env
 | `DB_CONN_MAX_LIFETIME` | `1h` | |
 | `DB_CONN_MAX_IDLE_TIME` | `15m` | |
 | `DATABASE_URL` | — | lib/pq URL used **only by Goose** (Makefile `migrate-*` targets) |
-| `JWT_SECRET` | — | **required in production** |
+| `JWT_SECRET` | — | **required**; generate with `openssl rand -hex 32` |
 | `JWT_EXPIRES_IN` | `24h` | Go duration string |
 
 > The `Makefile` does `include .env` and `export`, so every `make` target picks up your `.env` automatically.
@@ -183,11 +185,19 @@ Base path: `/api/v1`. All auth endpoints use `multipart/form-data`.
 | `POST` | `/api/v1/auth/signup` | — | Register (`phone`, `password`) → returns user + JWT |
 | `POST` | `/api/v1/auth/login` | — | Login (`phone`, `password`) → returns user + JWT |
 | `GET` | `/api/v1/auth/me` | JWT | Current user profile |
-| `POST` | `/api/v1/users` | — | Create user (`name`, `email`, `password`, `phone?`, `role?`) |
-| `GET` | `/api/v1/users` | — | List users |
-| `GET` | `/api/v1/users/:id` | — | Get user by ID |
-| `PUT` | `/api/v1/users/:id` | — | Update user |
-| `DELETE` | `/api/v1/users/:id` | — | Delete user |
+| `GET` | `/api/v1/auth/google?state=` | — | Google sign-in; the client makes `state` (16+ characters) and checks it on return |
+| `POST` | `/api/v1/users` | admin | Create user (`fullName`, `email`, `password`, `phone?`, `role?`) |
+| `GET` | `/api/v1/users` | admin | List users (`page`, `limit`) |
+| `GET` | `/api/v1/users/:id` | admin | Get user by ID |
+| `PUT` | `/api/v1/users/:id` | admin | Update user |
+| `DELETE` | `/api/v1/users/:id` | admin | Delete user |
+| `GET` | `/api/v1/trips/:id/seats` | — | Seat map with price and status |
+| `POST` | `/api/v1/bookings` | optional JWT | Hold 1-5 seats for up to 20 minutes; the reply has `remainingSeconds` for a countdown |
+| `GET` | `/api/v1/bookings/my` | JWT | Your bookings (`page`, `limit`) |
+| `GET` | `/api/v1/bookings/:id` | JWT | Your own booking, by ID or code |
+| `POST` | `/api/v1/bookings/lookup` | — | Guest access with `bookingCode` and `phone` |
+| `POST` | `/api/v1/bookings/:id/cancel` | JWT, or code + `phone` | Cancel an unpaid booking and free its seats |
+| `POST` | `/api/v1/bookings/:id/mock-payment` | JWT | Only with `PAYMENT_MOCK=true` |
 
 Protected routes expect `Authorization: Bearer <jwt>`.
 

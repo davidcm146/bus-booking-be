@@ -60,7 +60,7 @@ seat:
 
 validator:
   phone: "{{.Field}} phải là số điện thoại hợp lệ (9-15 chữ số, có thể bắt đầu bằng +)"
-  strong_password: "{{.Field}} phải có ít nhất 8 ký tự bao gồm chữ hoa, chữ thường và chữ số"
+  strong_password: "{{.Field}} phải có từ 8 đến 72 ký tự bao gồm chữ hoa, chữ thường và chữ số"
   fallback: "{{.Field}} không hợp lệ theo quy tắc '{{.Tag}}'"
   required: "{{.Field}} là bắt buộc"
   email: "{{.Field}} phải là địa chỉ email hợp lệ"

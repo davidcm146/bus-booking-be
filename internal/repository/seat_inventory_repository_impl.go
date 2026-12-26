@@ -20,6 +20,14 @@ func NewSeatInventoryRepository(db *gorm.DB) SeatInventoryRepository {
 	return &seatInventoryRepositoryImpl{db: db}
 }
 
+func (r *seatInventoryRepositoryImpl) FindByTrip(ctx context.Context, tripID int) ([]model.SeatInventory, error) {
+	var seats []model.SeatInventory
+	if err := database.DB(ctx, r.db).Where("trip_id = ?", tripID).Order("floor, row_no, column_no, id").Find(&seats).Error; err != nil {
+		return nil, dberror.Translate(err, i18n.KeySeatFailedFetch)
+	}
+	return seats, nil
+}
+
 func (r *seatInventoryRepositoryImpl) FindByTripAndSeatNos(ctx context.Context, tripID int, seatNos []string) ([]model.SeatInventory, error) {
 	var seats []model.SeatInventory
 	err := database.DB(ctx, r.db).
@@ -58,6 +66,16 @@ func (r *seatInventoryRepositoryImpl) Confirm(ctx context.Context, bookingID int
 	res := database.DB(ctx, r.db).Model(&model.SeatInventory{}).
 		Where("booking_id = ? AND status = ?", bookingID, model.SeatStatusHeld).
 		Updates(map[string]any{"status": model.SeatStatusBooked, "held_until": nil})
+	if res.Error != nil {
+		return 0, dberror.Translate(res.Error, i18n.KeySeatFailedUpdate)
+	}
+	return int(res.RowsAffected), nil
+}
+
+func (r *seatInventoryRepositoryImpl) Release(ctx context.Context, bookingID int) (int, error) {
+	res := database.DB(ctx, r.db).Model(&model.SeatInventory{}).
+		Where("booking_id = ? AND status = ?", bookingID, model.SeatStatusHeld).
+		Updates(map[string]any{"status": model.SeatStatusAvailable, "held_until": nil, "held_by_user_id": nil, "booking_id": nil})
 	if res.Error != nil {
 		return 0, dberror.Translate(res.Error, i18n.KeySeatFailedUpdate)
 	}

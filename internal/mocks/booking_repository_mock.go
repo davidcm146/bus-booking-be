@@ -33,8 +33,8 @@ func (m *MockBookingRepository) FindByCode(ctx context.Context, code string) (*m
 	return ret.Get(0).(*model.Booking), ret.Error(1)
 }
 
-func (m *MockBookingRepository) FindByUserID(ctx context.Context, userID int) ([]model.Booking, error) {
-	ret := m.Called(ctx, userID)
+func (m *MockBookingRepository) FindByUserID(ctx context.Context, userID, limit, offset int) ([]model.Booking, error) {
+	ret := m.Called(ctx, userID, limit, offset)
 	if ret.Get(0) == nil {
 		return nil, ret.Error(1)
 	}

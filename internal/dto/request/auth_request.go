@@ -16,6 +16,7 @@ type LoginRequest struct {
 }
 
 type GoogleClaims struct {
-	Email string `json:"email"`
-	Name  string `json:"name"`
+	Email         string `json:"email"`
+	EmailVerified bool   `json:"email_verified"`
+	Name          string `json:"name"`
 }

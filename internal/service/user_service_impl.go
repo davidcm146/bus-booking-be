@@ -8,6 +8,7 @@ import (
 	"github.com/davidcm146/bus-booking-be/internal/model"
 	"github.com/davidcm146/bus-booking-be/internal/repository"
 	"github.com/davidcm146/bus-booking-be/internal/shared/apperror"
+	"github.com/davidcm146/bus-booking-be/internal/shared/constant"
 	"github.com/davidcm146/bus-booking-be/internal/shared/i18n"
 	"github.com/davidcm146/bus-booking-be/internal/utils"
 )
@@ -40,7 +41,8 @@ func (s *userServiceImpl) CreateUser(ctx context.Context, req request.CreateUser
 
 	var phone *string
 	if req.Phone != "" {
-		phone = &req.Phone
+		normalized := utils.NormalizePhone(req.Phone)
+		phone = &normalized
 	}
 
 	user := &model.User{
@@ -71,8 +73,9 @@ func (s *userServiceImpl) GetUserByID(ctx context.Context, id int) (*response.Us
 	return &resp, nil
 }
 
-func (s *userServiceImpl) GetAllUsers(ctx context.Context) ([]response.UserResponse, error) {
-	users, err := s.userRepo.FindAll(ctx)
+func (s *userServiceImpl) GetAllUsers(ctx context.Context, req request.PageRequest) ([]response.UserResponse, error) {
+	limit, offset := utils.Paginate(req.Page, req.Limit, constant.DefaultPageSize, constant.MaxPageSize)
+	users, err := s.userRepo.FindAll(ctx, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +97,8 @@ func (s *userServiceImpl) UpdateUser(ctx context.Context, id int, req request.Up
 		user.Email = &req.Email
 	}
 	if req.Phone != "" {
-		user.Phone = &req.Phone
+		phone := utils.NormalizePhone(req.Phone)
+		user.Phone = &phone
 	}
 	if req.Role != "" {
 		role, err := s.roleRepo.FindByName(ctx, model.UserRole(req.Role))

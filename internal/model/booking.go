@@ -18,8 +18,12 @@ const (
 	BookingStatusCancelled BookingStatus = "cancelled"
 )
 
-// CancelReasonExpired marks bookings cancelled because payment never arrived.
-const CancelReasonExpired = "expired"
+const (
+	// CancelReasonExpired marks bookings cancelled because payment never arrived.
+	CancelReasonExpired = "expired"
+	// CancelReasonCustomer marks unpaid bookings the customer cancelled.
+	CancelReasonCustomer = "customer"
+)
 
 // PaymentStatus represents the payment state of a booking.
 type PaymentStatus string

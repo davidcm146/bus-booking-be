@@ -3,6 +3,7 @@ package router
 import (
 	"time"
 
+	"github.com/davidcm146/bus-booking-be/configs"
 	"github.com/davidcm146/bus-booking-be/internal/handler"
 	"github.com/davidcm146/bus-booking-be/internal/middleware"
 	"github.com/davidcm146/bus-booking-be/internal/model"
@@ -18,15 +19,17 @@ type Handlers struct {
 	Trip    *handler.TripHandler
 	Area    *handler.AdministrativeAreaHandler
 	Booking *handler.BookingHandler
+	// CurrentRole backs the admin-only routes.
+	CurrentRole middleware.RoleLookup
 }
 
 // New creates and configures the Gin engine with all route groups.
-func New(h *Handlers, jwtSecret string, corsOrigins []string) *gin.Engine {
+func New(h *Handlers, jwtSecret string, app configs.AppConfig) *gin.Engine {
 	r := gin.Default()
 
 	// --- Global middleware ---
 	r.Use(cors.New(cors.Config{
-		AllowOrigins:     corsOrigins,
+		AllowOrigins:     app.CORSOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 		AllowCredentials: true,
@@ -43,11 +46,11 @@ func New(h *Handlers, jwtSecret string, corsOrigins []string) *gin.Engine {
 
 	v1 := r.Group("/api/v1")
 	{
-		registerUserRoutes(v1, h.User, jwtSecret)
+		registerUserRoutes(v1, h.User, h.CurrentRole, jwtSecret)
 		registerAuthRoutes(v1, h.Auth, jwtSecret)
 		registerTripRoutes(v1, h.Trip)
 		registerAdministrativeAreaRoutes(v1, h.Area)
-		registerBookingRoutes(v1, h.Booking, jwtSecret)
+		registerBookingRoutes(v1, h.Booking, jwtSecret, app.MockPayment)
 	}
 
 	return r
@@ -67,8 +70,8 @@ func registerAuthRoutes(rg *gin.RouterGroup, h *handler.AuthHandler, jwtSecret s
 }
 
 // registerUserRoutes registers all /users endpoints (admin only).
-func registerUserRoutes(rg *gin.RouterGroup, h *handler.UserHandler, jwtSecret string) {
-	users := rg.Group("/users", middleware.AuthMiddleware(jwtSecret), middleware.RequireRole(model.RoleAdmin))
+func registerUserRoutes(rg *gin.RouterGroup, h *handler.UserHandler, currentRole middleware.RoleLookup, jwtSecret string) {
+	users := rg.Group("/users", middleware.AuthMiddleware(jwtSecret), middleware.RequireRole(currentRole, model.RoleAdmin))
 	{
 		users.POST("", h.Create)
 		users.GET("", h.GetAll)
@@ -84,6 +87,7 @@ func registerTripRoutes(rg *gin.RouterGroup, h *handler.TripHandler) {
 	{
 		trips.GET("", h.Search)
 		trips.GET("/:id", h.GetByID)
+		trips.GET("/:id/seats", h.GetSeats)
 	}
 }
 
@@ -96,12 +100,18 @@ func registerAdministrativeAreaRoutes(rg *gin.RouterGroup, h *handler.Administra
 }
 
 // registerBookingRoutes registers all /bookings endpoints.
-func registerBookingRoutes(rg *gin.RouterGroup, h *handler.BookingHandler, jwtSecret string) {
+func registerBookingRoutes(rg *gin.RouterGroup, h *handler.BookingHandler, jwtSecret string, mockPayment bool) {
 	bookings := rg.Group("/bookings")
+	guestLimit := middleware.RateLimit(constant.BookingRateEvery, constant.BookingRateBurst)
 	{
 		bookings.POST("", middleware.RateLimit(constant.BookingRateEvery, constant.BookingRateBurst),
 			middleware.OptionalAuthMiddleware(jwtSecret), h.Create)
 		bookings.GET("/my", middleware.AuthMiddleware(jwtSecret), h.GetMy)
-		bookings.GET("/:id", h.GetByIDOrCode)
+		bookings.GET("/:id", middleware.AuthMiddleware(jwtSecret), h.GetByIDOrCode)
+		bookings.POST("/lookup", guestLimit, h.Lookup)
+		bookings.POST("/:id/cancel", guestLimit, middleware.OptionalAuthMiddleware(jwtSecret), h.Cancel)
+		if mockPayment {
+			bookings.POST("/:id/mock-payment", middleware.AuthMiddleware(jwtSecret), h.MockPay)
+		}
 	}
 }

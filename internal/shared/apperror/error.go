@@ -1,6 +1,7 @@
 package apperror
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/davidcm146/bus-booking-be/internal/shared/constant"
@@ -55,6 +56,12 @@ var (
 	ErrForbidden       = New(constant.CodeForbidden, i18n.KeyErrorForbidden, http.StatusForbidden)
 	ErrTooManyRequests = New(constant.CodeTooManyRequests, i18n.KeyErrorTooManyRequests, http.StatusTooManyRequests)
 )
+
+// IsNotFound reports whether err is a 404 AppError.
+func IsNotFound(err error) bool {
+	var appErr *AppError
+	return errors.As(err, &appErr) && appErr.HTTPStatus == http.StatusNotFound
+}
 
 // --- Convenience constructors that customize the message key ---
 

@@ -53,10 +53,10 @@ func validatePhone(fl govalidator.FieldLevel) bool {
 	return phoneRegex.MatchString(fl.Field().String())
 }
 
-// minimum 8 characters, at least one uppercase, one lowercase, and one digit.
+// 8 characters to 72 bytes, at least one uppercase, one lowercase, and one digit.
 func validatePassword(fl govalidator.FieldLevel) bool {
 	password := fl.Field().String()
-	if len(password) < constant.MinPasswordLength {
+	if len(password) < constant.MinPasswordLength || len(password) > constant.MaxPasswordBytes {
 		return false
 	}
 

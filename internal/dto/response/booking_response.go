@@ -20,7 +20,9 @@ type BookingResponse struct {
 	Status           string                     `json:"status"`
 	PaymentStatus    string                     `json:"paymentStatus"`
 	ExpiredAt        *time.Time                 `json:"expiredAt"`
-	CreatedAt        time.Time                  `json:"createdAt"`
+	// RemainingSeconds is the time left to pay, so clients need not trust their own clock.
+	RemainingSeconds int       `json:"remainingSeconds"`
+	CreatedAt        time.Time `json:"createdAt"`
 }
 
 type BookingTripResponse struct {
@@ -62,8 +64,16 @@ func ToBookingResponse(b *model.Booking) BookingResponse {
 		Status:           string(b.Status),
 		PaymentStatus:    string(b.PaymentStatus),
 		ExpiredAt:        b.ExpiredAt,
+		RemainingSeconds: remainingSeconds(b),
 		CreatedAt:        b.CreatedAt,
 	}
+}
+
+func remainingSeconds(b *model.Booking) int {
+	if b.Status != model.BookingStatusPending || b.ExpiredAt == nil {
+		return 0
+	}
+	return max(0, int(time.Until(*b.ExpiredAt).Seconds()))
 }
 
 // ToBookingResponses maps a slice of Booking domain models to response DTOs.

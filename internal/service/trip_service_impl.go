@@ -13,11 +13,12 @@ import (
 
 type tripServiceImpl struct {
 	tripRepo repository.TripRepository
+	seatRepo repository.SeatInventoryRepository
 	now      func() time.Time
 }
 
-func NewTripService(tripRepo repository.TripRepository) TripService {
-	return &tripServiceImpl{tripRepo: tripRepo, now: time.Now}
+func NewTripService(tripRepo repository.TripRepository, seatRepo repository.SeatInventoryRepository) TripService {
+	return &tripServiceImpl{tripRepo: tripRepo, seatRepo: seatRepo, now: time.Now}
 }
 
 func (s *tripServiceImpl) SearchTrips(ctx context.Context, req request.SearchTripsRequest) ([]response.TripResponse, error) {
@@ -69,4 +70,15 @@ func (s *tripServiceImpl) GetTripByID(ctx context.Context, id int) (*response.Tr
 
 	resp := response.ToTripResponse(trip)
 	return &resp, nil
+}
+
+func (s *tripServiceImpl) GetTripSeats(ctx context.Context, id int) ([]response.SeatResponse, error) {
+	if _, err := s.tripRepo.FindByID(ctx, id); err != nil {
+		return nil, err
+	}
+	seats, err := s.seatRepo.FindByTrip(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return response.ToSeatResponses(seats), nil
 }

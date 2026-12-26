@@ -136,9 +136,9 @@ func TestGetAllUsers(t *testing.T) {
 		{ID: 1, FullName: "A", Email: new("a@example.com")},
 		{ID: 2, FullName: "B", Email: new("b@example.com")},
 	}
-	repo.On("FindAll", mock.Anything).Return(users, nil)
+	repo.On("FindAll", mock.Anything, 25, 0).Return(users, nil)
 
-	resp, err := svc.GetAllUsers(context.Background())
+	resp, err := svc.GetAllUsers(context.Background(), request.PageRequest{})
 
 	require.NoError(t, err)
 	require.Len(t, resp, 2)

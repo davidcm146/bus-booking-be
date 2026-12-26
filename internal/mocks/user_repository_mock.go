@@ -41,8 +41,8 @@ func (m *MockUserRepository) FindByPhone(ctx context.Context, phone string) (*mo
 	return ret.Get(0).(*model.User), ret.Error(1)
 }
 
-func (m *MockUserRepository) FindAll(ctx context.Context) ([]model.User, error) {
-	ret := m.Called(ctx)
+func (m *MockUserRepository) FindAll(ctx context.Context, limit, offset int) ([]model.User, error) {
+	ret := m.Called(ctx, limit, offset)
 	if ret.Get(0) == nil {
 		return nil, ret.Error(1)
 	}

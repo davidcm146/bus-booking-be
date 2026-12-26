@@ -25,6 +25,7 @@ const (
 // --- Validator constraints ---
 const (
 	MinPasswordLength = 8
+	MaxPasswordBytes  = 72 // bcrypt limit
 	PhoneMinDigits    = 10
 	PhoneMaxDigits    = 11
 	PhoneRegexPattern = `^\+?[0-9]{10,11}$`
@@ -55,10 +56,16 @@ const (
 	MaxTripPageSize     = 100
 )
 
+// --- Other lists ---
+const (
+	DefaultPageSize = 25
+	MaxPageSize     = 100
+)
+
 // --- Booking ---
 const (
 	SeatHoldDuration      = 20 * time.Minute
-	BookingExpiryInterval = 30 * time.Second
+	BookingExpiryInterval = 5 * time.Second
 	BookingExpiryBatch    = 100
 	LockBookingExpiry     = 7001 // pg advisory lock id
 )

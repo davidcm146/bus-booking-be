@@ -34,6 +34,8 @@ func NewContainer(db *gorm.DB, cfg *configs.Config) *Container {
 		Trip:    c.trip.Handler,
 		Area:    c.area.Handler,
 		Booking: c.booking.Handler,
+
+		CurrentRole: c.user.CurrentRole,
 	}
 
 	return c

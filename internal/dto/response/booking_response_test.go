@@ -64,3 +64,24 @@ func mustJSON(t *testing.T, v any) string {
 	require.NoError(t, err)
 	return string(b)
 }
+
+func TestToBookingResponse_RemainingSeconds(t *testing.T) {
+	soon, past := time.Now().Add(90*time.Second), time.Now().Add(-time.Second)
+	tests := []struct {
+		name     string
+		booking  model.Booking
+		min, max int
+	}{
+		{"pending counts down", model.Booking{Status: model.BookingStatusPending, ExpiredAt: &soon}, 88, 90},
+		{"never negative", model.Booking{Status: model.BookingStatusPending, ExpiredAt: &past}, 0, 0},
+		{"cancelled has none", model.Booking{Status: model.BookingStatusCancelled, ExpiredAt: &soon}, 0, 0},
+		{"confirmed has none", model.Booking{Status: model.BookingStatusConfirmed}, 0, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ToBookingResponse(&tt.booking).RemainingSeconds
+			require.GreaterOrEqual(t, got, tt.min)
+			require.LessOrEqual(t, got, tt.max)
+		})
+	}
+}

@@ -54,11 +54,11 @@ func (r *bookingRepositoryImpl) FindByCode(ctx context.Context, code string) (*m
 	return &b, nil
 }
 
-func (r *bookingRepositoryImpl) FindByUserID(ctx context.Context, userID int) ([]model.Booking, error) {
+func (r *bookingRepositoryImpl) FindByUserID(ctx context.Context, userID, limit, offset int) ([]model.Booking, error) {
 	var bookings []model.Booking
 	if err := r.db.WithContext(ctx).
 		Where("user_id = ? AND deleted = ?", userID, false).
-		Order("created_at DESC").
+		Order("created_at DESC, id DESC").Limit(limit).Offset(offset).
 		Find(&bookings).Error; err != nil {
 		return nil, dberror.Translate(err, i18n.KeyBookingFailedFetch)
 	}

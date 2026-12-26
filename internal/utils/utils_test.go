@@ -32,3 +32,15 @@ func TestGenerateBookingCode(t *testing.T) {
 	}
 	require.GreaterOrEqual(t, len(codes), n-1, "codes must not repeat when generated back to back")
 }
+
+func TestNormalizePhone(t *testing.T) {
+	for in, want := range map[string]string{
+		"0901234567":   "+84901234567",
+		"84901234567":  "+84901234567",
+		"+84901234567": "+84901234567",
+		"+12025550123": "+12025550123",
+		"":             "",
+	} {
+		require.Equal(t, want, NormalizePhone(in), in)
+	}
+}

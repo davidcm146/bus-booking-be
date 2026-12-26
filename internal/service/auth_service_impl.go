@@ -38,8 +38,9 @@ func (s *AuthServiceImpl) Signup(ctx context.Context, req request.SignupRequest)
 		return nil, apperror.Internal(i18n.KeyAuthFailedHashPassword)
 	}
 
+	phone := utils.NormalizePhone(req.Phone)
 	user := &model.User{
-		Phone:    &req.Phone,
+		Phone:    &phone,
 		Password: hashedPassword,
 		RoleID:   &role.ID,
 		Role:     role,
@@ -64,7 +65,7 @@ func (s *AuthServiceImpl) Signup(ctx context.Context, req request.SignupRequest)
 }
 
 func (s *AuthServiceImpl) Login(ctx context.Context, req request.LoginRequest) (*response.LoginResponse, error) {
-	user, err := s.userRepo.FindByPhone(ctx, req.Phone)
+	user, err := s.userRepo.FindByPhone(ctx, utils.NormalizePhone(req.Phone))
 	if err != nil || user == nil {
 		return nil, apperror.Unauthorized(i18n.KeyAuthInvalidCredentials)
 	}
@@ -119,22 +120,9 @@ func (s *AuthServiceImpl) GoogleOAuth(ctx context.Context, code string) (*respon
 		return nil, apperror.Internal(i18n.KeyErrorInternal)
 	}
 
-	// Find or create user by email
-	user, err := s.userRepo.FindByEmail(ctx, claims.Email)
-	if err != nil || user == nil {
-		role, err := s.roleRepo.FindByName(ctx, model.RolePassenger)
-		if err != nil {
-			return nil, err
-		}
-
-		user = &model.User{
-			FullName: claims.Name,
-			Email:    &claims.Email,
-			Role:     role,
-		}
-		if err := s.userRepo.Create(ctx, user); err != nil {
-			return nil, apperror.Internal(i18n.KeyAuthFailedRegister)
-		}
+	user, err := s.findOrCreateGoogleUser(ctx, claims)
+	if err != nil {
+		return nil, err
 	}
 
 	jwtToken, err := utils.GenerateToken(user.ID, string(user.RoleName()), user.Language, s.jwtConfig.Secret, s.jwtConfig.ExpiresIn)
@@ -146,6 +134,35 @@ func (s *AuthServiceImpl) GoogleOAuth(ctx context.Context, code string) (*respon
 		UserResponse: response.ToUserResponse(user),
 		Token:        jwtToken,
 	}, nil
+}
+
+func (s *AuthServiceImpl) findOrCreateGoogleUser(ctx context.Context, claims request.GoogleClaims) (*model.User, error) {
+	if !claims.EmailVerified {
+		return nil, apperror.Unauthorized(i18n.KeyAuthFailedOAuth)
+	}
+	user, err := s.userRepo.FindByEmail(ctx, claims.Email)
+	if err == nil {
+		return user, nil
+	}
+	if !apperror.IsNotFound(err) {
+		return nil, err
+	}
+
+	role, err := s.roleRepo.FindByName(ctx, model.RolePassenger)
+	if err != nil {
+		return nil, err
+	}
+	user = &model.User{
+		FullName: claims.Name,
+		Email:    &claims.Email,
+		RoleID:   &role.ID,
+		Role:     role,
+		Status:   model.UserStatusActive,
+	}
+	if err := s.userRepo.Create(ctx, user); err != nil {
+		return nil, err
+	}
+	return user, nil
 }
 
 func (s *AuthServiceImpl) Me(ctx context.Context) (*response.UserResponse, error) {

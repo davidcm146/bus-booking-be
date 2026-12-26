@@ -12,10 +12,12 @@ import (
 	"time"
 
 	"github.com/davidcm146/bus-booking-be/internal/dto/request"
+	"github.com/davidcm146/bus-booking-be/internal/model"
 	"github.com/davidcm146/bus-booking-be/internal/repository"
 	"github.com/davidcm146/bus-booking-be/internal/service"
 	"github.com/davidcm146/bus-booking-be/internal/shared/apperror"
 	"github.com/davidcm146/bus-booking-be/internal/shared/database"
+	"github.com/davidcm146/bus-booking-be/internal/shared/i18n"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -162,11 +164,56 @@ func TestBookingFlow_Lifecycle(t *testing.T) {
 		_, err = f.repo.ReleaseExpired(ctx, time.Now(), 100)
 		require.NoError(t, err)
 		require.Contains(t, logs.String(), fmt.Sprintf("trip_ids=%d", f.tripID))
-		_, err = f.svc.GetBookingByID(ctx, id)
+		_, err = f.repo.FindByID(ctx, id)
 		require.NoError(t, err)
 		var status string
 		require.NoError(t, f.db.Raw("SELECT status FROM seat_inventories WHERE trip_id = ? AND seat_no = 'A1'", f.tripID).Scan(&status).Error)
 		require.Equal(t, "available", status)
+	})
+
+	t.Run("cancelling frees the seats at once", func(t *testing.T) {
+		f := newFlow(t)
+		id, err := f.book("A1", "A2")
+		require.NoError(t, err)
+		b, err := f.repo.FindByID(ctx, id)
+		require.NoError(t, err)
+
+		require.NoError(t, f.svc.CancelBooking(ctx, b.BookingCode, "0901234567"))
+		require.NoError(t, f.svc.CancelBooking(ctx, b.BookingCode, "0901234567"), "a repeat is harmless")
+		f.requireCounts(t, 10, 0, 0)
+		require.Error(t, f.svc.ConfirmBooking(ctx, id))
+
+		_, err = f.book("A1", "A2")
+		require.NoError(t, err)
+	})
+
+	t.Run("a paid booking cannot be cancelled here", func(t *testing.T) {
+		f := newFlow(t)
+		id, err := f.book("A1")
+		require.NoError(t, err)
+		b, err := f.repo.FindByID(ctx, id)
+		require.NoError(t, err)
+		require.NoError(t, f.svc.ConfirmBooking(ctx, id))
+
+		require.ErrorContains(t, f.svc.CancelBooking(ctx, b.BookingCode, "0901234567"), i18n.KeyBookingNotPending)
+		f.requireCounts(t, 9, 0, 1)
+	})
+
+	t.Run("the seat map shows held and free seats", func(t *testing.T) {
+		f := newFlow(t)
+		_, err := f.book("A1")
+		require.NoError(t, err)
+
+		seats, err := service.NewTripService(repository.NewTripRepository(f.db), repository.NewSeatInventoryRepository(f.db)).GetTripSeats(ctx, f.tripID)
+		require.NoError(t, err)
+		require.Len(t, seats, 10)
+		for _, s := range seats {
+			want := model.SeatStatusAvailable
+			if s.SeatNo == "A1" {
+				want = model.SeatStatusHeld
+			}
+			require.Equal(t, want, s.Status, s.SeatNo)
+		}
 	})
 
 	t.Run("unknown seat is rejected", func(t *testing.T) {
@@ -213,4 +260,31 @@ func TestBookingFlow_PaymentRacingExpiryStaysConsistent(t *testing.T) {
 
 	booked := int(paid.Load())
 	f.requireCounts(t, 10-booked, 0, booked)
+}
+
+func TestBookingFlow_CancelRacingPaymentStaysConsistent(t *testing.T) {
+	f := newFlow(t)
+	ctx := context.Background()
+	var wg sync.WaitGroup
+	var paid, cancelled atomic.Int32
+	for i := range 10 {
+		id, err := f.book(fmt.Sprintf("A%d", i+1))
+		require.NoError(t, err)
+		b, err := f.repo.FindByID(ctx, id)
+		require.NoError(t, err)
+		wg.Go(func() {
+			if f.svc.ConfirmBooking(ctx, id) == nil {
+				paid.Add(1)
+			}
+		})
+		wg.Go(func() {
+			if f.svc.CancelBooking(ctx, b.BookingCode, "0901234567") == nil {
+				cancelled.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+
+	require.Equal(t, int32(10), paid.Load()+cancelled.Load(), "each booking is either paid or cancelled")
+	f.requireCounts(t, int(cancelled.Load()), 0, int(paid.Load()))
 }

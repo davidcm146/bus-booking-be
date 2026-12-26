@@ -139,7 +139,7 @@ func TestUserHandler_GetAll(t *testing.T) {
 		{ID: 1, FullName: "A", Email: "a@example.com"},
 		{ID: 2, FullName: "B", Email: "b@example.com"},
 	}
-	svc.On("GetAllUsers", mock.Anything).Return(expected, nil)
+	svc.On("GetAllUsers", mock.Anything, request.PageRequest{}).Return(expected, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/users", nil)
 	rec := httptest.NewRecorder()

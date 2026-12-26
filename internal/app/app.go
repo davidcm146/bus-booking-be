@@ -37,6 +37,14 @@ func New() (*Application, error) {
 	if cfg.JWT.Secret == "" {
 		return nil, fmt.Errorf("JWT_SECRET is required")
 	}
+	if cfg.App.Environment == "production" || cfg.App.Environment == "staging" {
+		if len(cfg.JWT.Secret) < 32 {
+			return nil, fmt.Errorf("JWT_SECRET must have at least 32 characters in %s", cfg.App.Environment)
+		}
+		if cfg.App.MockPayment {
+			return nil, fmt.Errorf("PAYMENT_MOCK must be off in %s", cfg.App.Environment)
+		}
+	}
 
 	log := logger.New(cfg.App.Environment)
 	slog.SetDefault(log)
@@ -60,8 +68,8 @@ func New() (*Application, error) {
 
 	container := NewContainer(gormDB, cfg)
 
-	r := router.New(container.Handlers(), cfg.JWT.Secret, cfg.App.CORSOrigins)
-	if err := r.SetTrustedProxies(nil); err != nil {
+	r := router.New(container.Handlers(), cfg.JWT.Secret, cfg.App)
+	if err := r.SetTrustedProxies(cfg.App.TrustedProxies); err != nil {
 		return nil, fmt.Errorf("Set trusted proxies: %w", err)
 	}
 

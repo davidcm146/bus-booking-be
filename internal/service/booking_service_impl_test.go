@@ -109,6 +109,26 @@ func TestBookingService_CreateBooking(t *testing.T) {
 		m.trip.AssertNotCalled(t, "AdjustSeatCounts", mock.Anything, mock.Anything, mock.Anything)
 	})
 
+	t.Run("the hold ends at departure when that is sooner", func(t *testing.T) {
+		svc, m := newBookingSvc()
+		soon := *trip
+		soon.DepartureTime = time.Now().Add(3 * time.Minute)
+		m.trip.On("FindByID", mock.Anything, 10).Return(&soon, nil)
+		m.route.On("FindByID", mock.Anything, 7).Return(route, nil)
+		m.vehicle.On("FindByID", mock.Anything, 5).Return(vehicle, nil)
+		m.seat.On("FindByTripAndSeatNos", mock.Anything, 10, mock.Anything).Return(inventory, nil)
+		m.booking.On("Create", mock.Anything, mock.Anything).Return(nil)
+		m.seat.On("Hold", mock.Anything, mock.MatchedBy(func(h repository.SeatHold) bool {
+			return h.Until.Equal(soon.DepartureTime)
+		})).Return(nil)
+		m.trip.On("AdjustSeatCounts", mock.Anything, 10, mock.Anything).Return(nil)
+
+		resp, err := svc.CreateBooking(ctx, req)
+
+		require.NoError(t, err)
+		require.True(t, resp.ExpiredAt.Equal(soon.DepartureTime))
+	})
+
 	t.Run("a departed trip cannot be booked", func(t *testing.T) {
 		svc, m := newBookingSvc()
 		departed := *trip
@@ -162,12 +182,56 @@ func TestBookingService_GetMyBookings(t *testing.T) {
 		{ID: 2, BookingCode: "BB-222222", TotalAmount: 500000, CreatedAt: time.Now()},
 	}
 
-	bookingRepo.On("FindByUserID", mock.Anything, 42).Return(bookings, nil)
+	bookingRepo.On("FindByUserID", mock.Anything, 42, 10, 10).Return(bookings, nil)
 
 	ctx := auth.WithContext(context.Background(), &auth.Context{UserID: 42, Role: "passenger"})
-	resps, err := svc.GetMyBookings(ctx)
+	resps, err := svc.GetMyBookings(ctx, request.PageRequest{Limit: 10, Page: 2})
 	require.NoError(t, err)
 	require.Len(t, resps, 2)
 	require.Equal(t, "BB-111111", resps[0].BookingCode)
 	bookingRepo.AssertExpectations(t)
+}
+
+func TestBookingService_OnlyOwnerOrCodeAndPhoneOpensABooking(t *testing.T) {
+	owner := 42
+	booking := &model.Booking{ID: 7, BookingCode: "BB-ABC234", UserID: &owner,
+		ContactInfo: jsonb.New(model.BookingContactInfo{Phone: "0901234567"})}
+	as := func(id int) context.Context {
+		return auth.WithContext(context.Background(), &auth.Context{UserID: id, Role: "passenger"})
+	}
+	guest := context.Background()
+
+	tests := []struct {
+		name       string
+		ctx        context.Context
+		identifier string
+		phone      string
+		wantFound  bool
+	}{
+		{"owner by id", as(42), "7", "", true},
+		{"owner by code", as(42), "BB-ABC234", "", true},
+		{"another user by id", as(43), "7", "", false},
+		{"another user by code", as(43), "BB-ABC234", "", false},
+		{"guest by code and phone in another format", guest, "BB-ABC234", "+84901234567", true},
+		{"guest by code and wrong phone", guest, "BB-ABC234", "0900000000", false},
+		{"guest by code alone", guest, "BB-ABC234", "", false},
+		{"guest by id and the right phone", guest, "7", "0901234567", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, m := newBookingSvc()
+			m.booking.On("FindByID", mock.Anything, 7).Return(booking, nil)
+			m.booking.On("FindByCode", mock.Anything, "BB-ABC234").Return(booking, nil)
+
+			_, err := svc.LookupBooking(tt.ctx, request.LookupBookingRequest{BookingCode: tt.identifier, Phone: tt.phone})
+
+			if tt.wantFound {
+				require.NoError(t, err)
+				return
+			}
+			require.True(t, apperror.IsNotFound(err))
+			require.True(t, apperror.IsNotFound(svc.CancelBooking(tt.ctx, tt.identifier, tt.phone)))
+			m.booking.AssertNotCalled(t, "LockByID", mock.Anything, mock.Anything)
+		})
+	}
 }

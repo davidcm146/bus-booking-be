@@ -75,10 +75,18 @@ func (h *UserHandler) GetByID(c *gin.Context) {
 // @Summary      Get all users
 // @Tags         users
 // @Produce      json
+// @Param        limit  query  int  false  "Page size (default 25, max 100)"
+// @Param        page   query  int  false  "Page number, from 1"
 // @Success      200
 // @Router       /api/v1/users [get]
 func (h *UserHandler) GetAll(c *gin.Context) {
-	result, err := h.userService.GetAllUsers(c.Request.Context())
+	var req request.PageRequest
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.ValidationError(c, validator.FormatError(c.Request.Context(), err))
+		return
+	}
+
+	result, err := h.userService.GetAllUsers(c.Request.Context(), req)
 	if err != nil {
 		response.Error(c, err)
 		return

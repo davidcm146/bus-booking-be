@@ -20,6 +20,19 @@ func (m *MockSeatInventoryRepository) FindByTripAndSeatNos(ctx context.Context, 
 	return ret.Get(0).([]model.SeatInventory), ret.Error(1)
 }
 
+func (m *MockSeatInventoryRepository) FindByTrip(ctx context.Context, tripID int) ([]model.SeatInventory, error) {
+	ret := m.Called(ctx, tripID)
+	if ret.Get(0) == nil {
+		return nil, ret.Error(1)
+	}
+	return ret.Get(0).([]model.SeatInventory), ret.Error(1)
+}
+
+func (m *MockSeatInventoryRepository) Release(ctx context.Context, bookingID int) (int, error) {
+	ret := m.Called(ctx, bookingID)
+	return ret.Int(0), ret.Error(1)
+}
+
 func (m *MockSeatInventoryRepository) Hold(ctx context.Context, h repository.SeatHold) error {
 	return m.Called(ctx, h).Error(0)
 }

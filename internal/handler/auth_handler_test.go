@@ -6,6 +6,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/davidcm146/bus-booking-be/configs"
@@ -226,4 +228,36 @@ func TestAuthHandler_UpdateMe(t *testing.T) {
 		require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
 		svc.AssertNotCalled(t, "UpdateMe")
 	})
+}
+
+func TestAuthHandler_GoogleRedirect_NeedsAClientState(t *testing.T) {
+	r := gin.New()
+	r.GET("/google", NewAuthHandler(new(mocks.MockAuthService), testOAuthConfig).GoogleRedirect)
+
+	for path, want := range map[string]int{
+		"/google":                            http.StatusBadRequest,
+		"/google?state=short":                http.StatusBadRequest,
+		"/google?state=0123456789abcdef0123": http.StatusFound,
+	} {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		require.Equal(t, want, rec.Code, path)
+		if want == http.StatusFound {
+			require.Contains(t, rec.Header().Get("Location"), "state=0123456789abcdef0123")
+		}
+	}
+}
+
+func TestAuthHandler_Signup_RejectsPasswordOverBcryptLimit(t *testing.T) {
+	svc := new(mocks.MockAuthService)
+	r := gin.New()
+	r.POST("/signup", NewAuthHandler(svc, testOAuthConfig).Signup)
+	form := url.Values{"phone": {"+84901234567"}, "password": {"Aa1" + strings.Repeat("x", 70)}}
+	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+	svc.AssertNotCalled(t, "Signup", mock.Anything, mock.Anything)
 }

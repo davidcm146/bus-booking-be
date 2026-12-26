@@ -60,7 +60,7 @@ seat:
 
 validator:
   phone: "{{.Field}} must be a valid phone number (9-15 digits, optional + prefix)"
-  strong_password: "{{.Field}} must be at least 8 characters with uppercase, lowercase, and a digit"
+  strong_password: "{{.Field}} must be 8 to 72 characters with uppercase, lowercase, and a digit"
   fallback: "{{.Field}} failed validation on '{{.Tag}}'"
   required: "{{.Field}} is required"
   email: "{{.Field}} must be a valid email address"

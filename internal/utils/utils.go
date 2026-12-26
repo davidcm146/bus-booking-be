@@ -2,6 +2,7 @@ package utils
 
 import (
 	"crypto/rand"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -34,6 +35,13 @@ func Later(a, b time.Time) time.Time {
 		return a
 	}
 	return b
+}
+
+var localPhone = regexp.MustCompile(`^(?:0|84)([0-9]{9})$`)
+
+// NormalizePhone gives a Vietnamese number one form: 0901234567 and 84901234567 become +84901234567.
+func NormalizePhone(phone string) string {
+	return localPhone.ReplaceAllString(phone, "+84$1")
 }
 
 func ToCamelCase(s string) string {

@@ -134,9 +134,18 @@ func (h *AuthHandler) UpdateMe(c *gin.Context) {
 // @Summary      Redirect to Google OAuth consent screen
 // @Tags         auth
 // @Produce      json
+// @Param        state  query  string  true  "Random value (16+ characters) the client checks when Google sends the user back"
 // @Success      302
+// @Failure      400
 // @Router       /api/v1/auth/google [get]
 func (h *AuthHandler) GoogleRedirect(c *gin.Context) {
+	// The client that receives the callback made this value, so only it can check it.
+	state := c.Query("state")
+	if len(state) < 16 {
+		response.Error(c, apperror.ErrBadRequest)
+		return
+	}
+
 	oauth2Config := &oauth2.Config{
 		ClientID:     h.oauthConfig.GoogleClientID,
 		ClientSecret: h.oauthConfig.GoogleClientSecret,
@@ -145,7 +154,7 @@ func (h *AuthHandler) GoogleRedirect(c *gin.Context) {
 		Scopes:       []string{oidc.ScopeOpenID, "email", "profile"},
 	}
 
-	url := oauth2Config.AuthCodeURL("state", oauth2.AccessTypeOffline)
+	url := oauth2Config.AuthCodeURL(state, oauth2.AccessTypeOffline)
 	c.Redirect(302, url)
 }
 

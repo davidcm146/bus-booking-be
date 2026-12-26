@@ -29,8 +29,8 @@ func (m *MockUserService) GetUserByID(ctx context.Context, id int) (*response.Us
 	return ret.Get(0).(*response.UserResponse), ret.Error(1)
 }
 
-func (m *MockUserService) GetAllUsers(ctx context.Context) ([]response.UserResponse, error) {
-	ret := m.Called(ctx)
+func (m *MockUserService) GetAllUsers(ctx context.Context, req request.PageRequest) ([]response.UserResponse, error) {
+	ret := m.Called(ctx, req)
 	if ret.Get(0) == nil {
 		return nil, ret.Error(1)
 	}

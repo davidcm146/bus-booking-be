@@ -11,4 +11,5 @@ import (
 type TripService interface {
 	SearchTrips(ctx context.Context, req request.SearchTripsRequest) ([]response.TripResponse, error)
 	GetTripByID(ctx context.Context, id int) (*response.TripResponse, error)
+	GetTripSeats(ctx context.Context, id int) ([]response.SeatResponse, error)
 }

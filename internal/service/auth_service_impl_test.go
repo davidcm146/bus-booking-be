@@ -221,3 +221,51 @@ func TestUpdateMe(t *testing.T) {
 		require.Equal(t, 401, appErr.HTTPStatus)
 	})
 }
+
+func TestSignup_StoresOnePhoneFormat(t *testing.T) {
+	repo := new(mocks.MockUserRepository)
+	repo.On("Create", mock.Anything, mock.MatchedBy(func(u *model.User) bool { return *u.Phone == "+84901234567" })).Return(nil)
+
+	_, err := newAuthSvc(repo).Signup(context.Background(), request.SignupRequest{Phone: "0901234567", Password: testPassword})
+
+	require.NoError(t, err)
+	repo.AssertExpectations(t)
+}
+
+func TestFindOrCreateGoogleUser(t *testing.T) {
+	claims := request.GoogleClaims{Email: "a@example.com", EmailVerified: true, Name: "A"}
+
+	t.Run("a new user is saved with a role and status", func(t *testing.T) {
+		repo := new(mocks.MockUserRepository)
+		repo.On("FindByEmail", mock.Anything, "a@example.com").Return(nil, apperror.NotFound(i18n.KeyUserNotFound))
+		repo.On("Create", mock.Anything, mock.MatchedBy(func(u *model.User) bool {
+			return u.RoleID != nil && *u.RoleID == passengerRole.ID && u.Status == model.UserStatusActive
+		})).Return(nil)
+
+		_, err := newAuthSvc(repo).findOrCreateGoogleUser(context.Background(), claims)
+
+		require.NoError(t, err)
+		repo.AssertExpectations(t)
+	})
+
+	t.Run("a database error does not create a user", func(t *testing.T) {
+		repo := new(mocks.MockUserRepository)
+		repo.On("FindByEmail", mock.Anything, "a@example.com").Return(nil, apperror.Internal(i18n.KeyUserFailedFind))
+
+		_, err := newAuthSvc(repo).findOrCreateGoogleUser(context.Background(), claims)
+
+		require.Error(t, err)
+		repo.AssertNotCalled(t, "Create", mock.Anything, mock.Anything)
+	})
+
+	t.Run("an unverified email is refused", func(t *testing.T) {
+		repo := new(mocks.MockUserRepository)
+		unverified := claims
+		unverified.EmailVerified = false
+
+		_, err := newAuthSvc(repo).findOrCreateGoogleUser(context.Background(), unverified)
+
+		require.Error(t, err)
+		repo.AssertNotCalled(t, "FindByEmail", mock.Anything, mock.Anything)
+	})
+}

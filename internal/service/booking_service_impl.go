@@ -88,6 +88,9 @@ func (s *bookingServiceImpl) CreateBooking(ctx context.Context, req request.Crea
 	}
 
 	heldUntil := now.Add(constant.SeatHoldDuration)
+	if trip.DepartureTime.Before(heldUntil) {
+		heldUntil = trip.DepartureTime
+	}
 	booking := &model.Booking{
 		BookingCode:      utils.GenerateBookingCode(),
 		UserID:           userID,
@@ -154,38 +157,96 @@ func (s *bookingServiceImpl) ConfirmBooking(ctx context.Context, id int) error {
 	})
 }
 
-func (s *bookingServiceImpl) GetBookingByID(ctx context.Context, id int) (*response.BookingResponse, error) {
-	booking, err := s.bookingRepo.FindByID(ctx, id)
+func (s *bookingServiceImpl) MockPay(ctx context.Context, identifier string) (*response.BookingResponse, error) {
+	booking, err := s.findAccessible(ctx, identifier, "")
 	if err != nil {
 		return nil, err
 	}
-	resp := response.ToBookingResponse(booking)
-	return &resp, nil
+	if err := s.ConfirmBooking(ctx, booking.ID); err != nil {
+		return nil, err
+	}
+	return s.GetBookingByIDOrCode(ctx, identifier)
 }
 
-func (s *bookingServiceImpl) GetBookingByCode(ctx context.Context, code string) (*response.BookingResponse, error) {
-	booking, err := s.bookingRepo.FindByCode(ctx, code)
+func (s *bookingServiceImpl) CancelBooking(ctx context.Context, identifier, phone string) error {
+	booking, err := s.findAccessible(ctx, identifier, phone)
+	if err != nil {
+		return err
+	}
+	return s.tx.WithinTx(ctx, func(ctx context.Context) error {
+		b, err := s.bookingRepo.LockByID(ctx, booking.ID)
+		if err != nil {
+			return err
+		}
+		if b.Status == model.BookingStatusCancelled {
+			return nil
+		}
+		if b.Status != model.BookingStatusPending {
+			return apperror.Conflict(i18n.KeyBookingNotPending)
+		}
+		n, err := s.seatRepo.Release(ctx, b.ID)
+		if err != nil {
+			return err
+		}
+		now, reason := s.now(), model.CancelReasonCustomer
+		b.Status, b.CancelledAt, b.CancelReason, b.UpdatedAt = model.BookingStatusCancelled, &now, &reason, now
+		if err := s.bookingRepo.UpdateStatus(ctx, b); err != nil {
+			return err
+		}
+		return s.tripRepo.AdjustSeatCounts(ctx, b.TripID, repository.SeatCountDelta{Available: n, Held: -n})
+	})
+}
+
+// findAccessible returns the booking if the caller made it, or gave its code and
+// contact phone. IDs are sequential, so an ID never works for guests. Anything else
+// is a 404, which does not reveal whether the booking exists.
+func (s *bookingServiceImpl) findAccessible(ctx context.Context, identifier, phone string) (*model.Booking, error) {
+	var b *model.Booking
+	id, err := strconv.Atoi(identifier)
+	byID := err == nil
+	if byID {
+		b, err = s.bookingRepo.FindByID(ctx, id)
+	} else {
+		b, err = s.bookingRepo.FindByCode(ctx, identifier)
+	}
 	if err != nil {
 		return nil, err
 	}
-	resp := response.ToBookingResponse(booking)
-	return &resp, nil
+	authCtx, ok := auth.FromContext(ctx)
+	owner := ok && b.UserID != nil && *b.UserID == authCtx.UserID
+	knowsPhone := !byID && phone != "" && utils.NormalizePhone(phone) == utils.NormalizePhone(b.ContactInfo.Data.Phone)
+	if !owner && !knowsPhone {
+		return nil, apperror.NotFound(i18n.KeyBookingNotFound)
+	}
+	return b, nil
 }
 
 func (s *bookingServiceImpl) GetBookingByIDOrCode(ctx context.Context, identifier string) (*response.BookingResponse, error) {
-	if id, err := strconv.Atoi(identifier); err == nil {
-		return s.GetBookingByID(ctx, id)
+	booking, err := s.findAccessible(ctx, identifier, "")
+	if err != nil {
+		return nil, err
 	}
-	return s.GetBookingByCode(ctx, identifier)
+	resp := response.ToBookingResponse(booking)
+	return &resp, nil
 }
 
-func (s *bookingServiceImpl) GetMyBookings(ctx context.Context) ([]response.BookingResponse, error) {
+func (s *bookingServiceImpl) LookupBooking(ctx context.Context, req request.LookupBookingRequest) (*response.BookingResponse, error) {
+	booking, err := s.findAccessible(ctx, req.BookingCode, req.Phone)
+	if err != nil {
+		return nil, err
+	}
+	resp := response.ToBookingResponse(booking)
+	return &resp, nil
+}
+
+func (s *bookingServiceImpl) GetMyBookings(ctx context.Context, req request.PageRequest) ([]response.BookingResponse, error) {
 	authCtx, ok := auth.FromContext(ctx)
 	if !ok || authCtx.UserID <= 0 {
 		return []response.BookingResponse{}, nil
 	}
 
-	bookings, err := s.bookingRepo.FindByUserID(ctx, authCtx.UserID)
+	limit, offset := utils.Paginate(req.Page, req.Limit, constant.DefaultPageSize, constant.MaxPageSize)
+	bookings, err := s.bookingRepo.FindByUserID(ctx, authCtx.UserID, limit, offset)
 	if err != nil {
 		return nil, err
 	}

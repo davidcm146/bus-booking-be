@@ -34,7 +34,9 @@ services:
       DB_NAME: ${DB_NAME:-bus_booking}
       DB_SSLMODE: disable
       DB_TIMEZONE: ${DB_TIMEZONE:-Asia/Ho_Chi_Minh}
-      JWT_SECRET: ${JWT_SECRET:-change-me}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      PAYMENT_MOCK: ${PAYMENT_MOCK:-false}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
     ports:
       - "${APP_PORT:-8080}:8080"
