@@ -180,3 +180,106 @@ func TestTripRepository_ReadsSeedShapedSnapshot(t *testing.T) {
 	require.Equal(t, 4, s.Route.StopsCount)
 	require.Equal(t, 40, s.Vehicle.TotalSeats)
 }
+
+func TestTripRepository_FindFacets(t *testing.T) {
+	db := newTestDB(t)
+	ctx := context.Background()
+	provinceA, wardA, provinceB, wardB := seededAreas(t, db)
+
+	// Operator and vehicle are rows written by the SQL seeds.
+	var seeded struct {
+		ID, OperatorID int
+		Type           string
+	}
+	require.NoError(t, db.Raw("SELECT id, operator_id, type FROM vehicles WHERE amenities @> '{\"wifi\": true}' ORDER BY id LIMIT 1").Scan(&seeded).Error)
+	require.NotZero(t, seeded.ID, "vehicles seed missing")
+
+	day := time.Date(2099, 2, 15, 0, 0, 0, 0, time.FixedZone("ICT", 7*60*60))
+	match := newTrip(wardA, wardB, day.Add(6*time.Hour))
+	cancelled := newTrip(wardA, wardB, day.Add(7*time.Hour))
+	cancelled.Status = "cancelled"
+	reverse := newTrip(wardB, wardA, day.Add(8*time.Hour))
+	for _, trip := range []*model.Trip{match, cancelled, reverse} {
+		trip.OperatorID, trip.VehicleID = seeded.OperatorID, seeded.ID
+	}
+	createTrips(t, db, match, cancelled, reverse)
+
+	facets, err := NewTripRepository(db).FindFacets(ctx, TripSearchFilter{
+		OriginAreaID: provinceA, DestinationAreaID: provinceB, DepartureFrom: day, DepartureTo: day.AddDate(0, 0, 1),
+	})
+
+	require.NoError(t, err)
+	require.Len(t, facets, 1)
+	require.Equal(t, seeded.OperatorID, facets[0].OperatorID)
+	require.NotEmpty(t, facets[0].OperatorName.Data["vi"])
+	require.Equal(t, seeded.Type, facets[0].VehicleType)
+	require.True(t, facets[0].Amenities.Data["wifi"])
+	require.Equal(t, match.BasePrice, facets[0].BasePrice)
+	require.True(t, match.DepartureTime.Equal(facets[0].DepartureTime))
+}
+
+func TestTripRepository_NarrowingFilters(t *testing.T) {
+	db := newTestDB(t)
+	repo := NewTripRepository(db)
+	ctx := context.Background()
+	_, wardA, _, wardB := seededAreas(t, db)
+
+	vehicle := func(vehicleType, amenities string) int {
+		var id int
+		require.NoError(t, db.Raw(`INSERT INTO vehicles (operator_id, plate_number, type, total_seats, status, amenities)
+			VALUES (1, 'NF-' || gen_random_uuid()::varchar(8), ?, 40, 'active', ?::jsonb) RETURNING id`, vehicleType, amenities).Scan(&id).Error)
+		t.Cleanup(func() { require.NoError(t, db.Exec("DELETE FROM vehicles WHERE id = ?", id).Error) })
+		return id
+	}
+	sleeper := vehicle("sleeper", `{"wifi": true, "toilet": true}`)
+	seat := vehicle("seat", `{"wifi": true, "toilet": false}`)
+	listed := vehicle("limousine", `["wifi"]`)
+
+	day := time.Date(2099, 3, 15, 0, 0, 0, 0, time.FixedZone("ICT", 7*60*60))
+	trip := func(vehicleID, operatorID, hour, seats int, price int64) *model.Trip {
+		tr := newTrip(wardA, wardB, day.Add(time.Duration(hour)*time.Hour))
+		tr.VehicleID, tr.OperatorID, tr.AvailableSeatsCount, tr.BasePrice = vehicleID, operatorID, seats, price
+		return tr
+	}
+	a := trip(sleeper, 1, 2, 40, 300000)
+	b := trip(seat, 2, 12, 1, 200000)
+	c := trip(listed, 1, 23, 10, 200000)
+	createTrips(t, db, a, b, c)
+
+	tests := []struct {
+		name   string
+		filter TripSearchFilter
+		want   []int
+	}{
+		{"none", TripSearchFilter{}, []int{a.ID, b.ID, c.ID}},
+		{"operator", TripSearchFilter{OperatorIDs: []int{1}}, []int{a.ID, c.ID}},
+		{"vehicle types are alternatives", TripSearchFilter{VehicleTypes: []string{"seat", "sleeper"}}, []int{a.ID, b.ID}},
+		{"amenity as object or list", TripSearchFilter{Amenities: []string{"wifi"}}, []int{a.ID, b.ID, c.ID}},
+		{"every amenity is required", TripSearchFilter{Amenities: []string{"wifi", "toilet"}}, []int{a.ID}},
+		{"local departure hours", TripSearchFilter{DepartureHours: []int{23, 2}}, []int{a.ID, c.ID}},
+		{"price range", TripSearchFilter{MinPrice: 250000, MaxPrice: 300000}, []int{a.ID}},
+		{"enough seats", TripSearchFilter{MinSeats: 2}, []int{a.ID, c.ID}},
+		{"combined", TripSearchFilter{OperatorIDs: []int{1}, MaxPrice: 250000}, []int{c.ID}},
+		{"latest first", TripSearchFilter{Sort: "departure_desc"}, []int{c.ID, b.ID, a.ID}},
+		{"cheapest first, then earliest", TripSearchFilter{Sort: "price_asc"}, []int{b.ID, c.ID, a.ID}},
+		{"dearest first, then earliest", TripSearchFilter{Sort: "price_desc"}, []int{a.ID, b.ID, c.ID}},
+		{"unknown sort uses the default", TripSearchFilter{Sort: "id; DROP TABLE x"}, []int{a.ID, b.ID, c.ID}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.filter.DepartureFrom, tt.filter.DepartureTo = day, day.AddDate(0, 0, 1)
+			trips, err := repo.Search(ctx, tt.filter)
+			require.NoError(t, err)
+			ids := make([]int, len(trips))
+			for i, tr := range trips {
+				ids[i] = tr.ID
+			}
+			require.Equal(t, tt.want, ids)
+
+			tt.filter.Limit, tt.filter.Offset = 1, 1
+			total, err := repo.Count(ctx, tt.filter)
+			require.NoError(t, err)
+			require.Equal(t, int64(len(tt.want)), total, "paging does not change the total")
+		})
+	}
+}

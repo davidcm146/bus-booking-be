@@ -86,6 +86,7 @@ func registerTripRoutes(rg *gin.RouterGroup, h *handler.TripHandler) {
 	trips := rg.Group("/trips")
 	{
 		trips.GET("", h.Search)
+		trips.GET("/filters", h.Filters)
 		trips.GET("/:id", h.GetByID)
 		trips.GET("/:id/seats", h.GetSeats)
 	}

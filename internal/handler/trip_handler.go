@@ -23,13 +23,23 @@ func NewTripHandler(tripService service.TripService) *TripHandler {
 
 // Search godoc
 // @Summary      Search trips
-// @Description  Upcoming scheduled trips, optionally filtered by origin/destination administrative area (province or ward) and local departure/arrival date (Asia/Ho_Chi_Minh), ordered by departure time.
+// @Description  Upcoming scheduled trips. Values of one filter are alternatives, except amenity: a trip must have all of them. See /trips/filters for the available values.
 // @Tags         trips
 // @Produce      json
 // @Param        originId       query  int     false  "Origin administrative area ID"
 // @Param        destinationId  query  int     false  "Destination administrative area ID"
 // @Param        departureDate  query  string  false  "Departure date (YYYY-MM-DD)"
 // @Param        arrivalDate    query  string  false  "Arrival date (YYYY-MM-DD)"
+// @Param        operatorId     query  []int     false  "Operator IDs"             collectionFormat(multi)
+// @Param        vehicleType    query  []string  false  "Vehicle types"            collectionFormat(multi)  Enums(seat, sleeper, limousine)
+// @Param        amenity        query  []string  false  "Required amenities"       collectionFormat(multi)
+// @Param        departureSlot  query  []string  false  "Local departure times"    collectionFormat(multi)  Enums(morning, midday, afternoon, evening, night)
+// @Param        minPrice       query  int       false  "Minimum price (VND)"
+// @Param        maxPrice       query  int       false  "Maximum price (VND)"
+// @Param        passengers     query  int       false  "Seats needed"
+// @Param        sort           query  string    false  "Order"  Enums(departure_asc, departure_desc, price_asc, price_desc)
+// @Param        page           query  int       false  "Page, from 1"
+// @Param        limit          query  int       false  "Page size"
 // @Success      200  {array}  response.TripResponse
 // @Failure      422
 // @Router       /api/v1/trips [get]
@@ -41,6 +51,32 @@ func (h *TripHandler) Search(c *gin.Context) {
 	}
 
 	result, err := h.tripService.SearchTrips(c.Request.Context(), req)
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+
+	response.Paginated(c, result.Items, response.PageMeta{Total: result.Total, Page: result.Page, Limit: result.Limit})
+}
+
+// Filters godoc
+// @Summary      List the filters available for a route and day
+// @Tags         trips
+// @Produce      json
+// @Param        originId       query  int     true  "Origin administrative area ID"
+// @Param        destinationId  query  int     true  "Destination administrative area ID"
+// @Param        departureDate  query  string  true  "Departure date (YYYY-MM-DD)"
+// @Success      200  {object}  response.TripFiltersResponse
+// @Failure      422
+// @Router       /api/v1/trips/filters [get]
+func (h *TripHandler) Filters(c *gin.Context) {
+	var req request.TripFiltersRequest
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.ValidationError(c, validator.FormatError(c.Request.Context(), err))
+		return
+	}
+
+	result, err := h.tripService.GetTripFilters(c.Request.Context(), req)
 	if err != nil {
 		response.Error(c, err)
 		return

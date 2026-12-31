@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -52,17 +53,19 @@ func TestSearchTrips(t *testing.T) {
 				Vehicle:  model.SnapshotVehicle{Type: "sleeper", Amenities: map[string]bool{"wifi": true}},
 			}),
 		}}, nil)
+		repo.On("Count", mock.Anything, mock.Anything).Return(int64(31), nil)
 
 		resp, err := svc.SearchTrips(context.Background(), searchReq("2026-10-08", ""))
 
 		require.NoError(t, err)
-		require.Len(t, resp, 1)
-		require.Equal(t, 10, resp[0].ID)
-		require.Equal(t, int64(300000), resp[0].BasePrice)
-		require.Equal(t, 40, resp[0].AvailableSeats)
-		require.Equal(t, "phuong-trang", resp[0].Operator.Code)
-		require.Equal(t, 28, resp[0].Origin.City.ID)
-		require.True(t, resp[0].Vehicle.Amenities["wifi"])
+		require.Len(t, resp.Items, 1)
+		require.Equal(t, int64(31), resp.Total)
+		require.Equal(t, 10, resp.Items[0].ID)
+		require.Equal(t, int64(300000), resp.Items[0].BasePrice)
+		require.Equal(t, 40, resp.Items[0].AvailableSeats)
+		require.Equal(t, "phuong-trang", resp.Items[0].Operator.Code)
+		require.Equal(t, 28, resp.Items[0].Origin.City.ID)
+		require.True(t, resp.Items[0].Vehicle.Amenities["wifi"])
 		repo.AssertExpectations(t)
 	})
 
@@ -73,11 +76,12 @@ func TestSearchTrips(t *testing.T) {
 			return f.DepartureFrom.Equal(fixedNow) &&
 				f.DepartureTo.Equal(time.Date(2026, 10, 7, 0, 0, 0, 0, businessLocation))
 		})).Return([]model.Trip{}, nil)
+		repo.On("Count", mock.Anything, mock.Anything).Return(int64(0), nil)
 
 		resp, err := svc.SearchTrips(context.Background(), searchReq("2026-10-06", ""))
 
 		require.NoError(t, err)
-		require.Empty(t, resp)
+		require.Empty(t, resp.Items)
 		repo.AssertExpectations(t)
 	})
 
@@ -89,11 +93,12 @@ func TestSearchTrips(t *testing.T) {
 			return f.DepartureFrom.Equal(fixedNow) && f.DepartureTo.IsZero() &&
 				f.ArrivalFrom.Equal(dayStart) && f.ArrivalTo.Equal(dayStart.AddDate(0, 0, 1))
 		})).Return([]model.Trip{}, nil)
+		repo.On("Count", mock.Anything, mock.Anything).Return(int64(0), nil)
 
 		resp, err := svc.SearchTrips(context.Background(), searchReq("", "2026-10-09"))
 
 		require.NoError(t, err)
-		require.Empty(t, resp)
+		require.Empty(t, resp.Items)
 		repo.AssertExpectations(t)
 	})
 
@@ -106,6 +111,7 @@ func TestSearchTrips(t *testing.T) {
 			return f.DepartureFrom.Equal(departureDay) && f.DepartureTo.Equal(arrivalDay) &&
 				f.ArrivalFrom.Equal(arrivalDay) && f.ArrivalTo.Equal(arrivalDay.AddDate(0, 0, 1))
 		})).Return([]model.Trip{}, nil)
+		repo.On("Count", mock.Anything, mock.Anything).Return(int64(0), nil)
 
 		_, err := svc.SearchTrips(context.Background(), searchReq("2026-10-08", "2026-10-09"))
 
@@ -120,6 +126,7 @@ func TestSearchTrips(t *testing.T) {
 			return f.DepartureFrom.Equal(fixedNow) && f.DepartureTo.IsZero() &&
 				f.ArrivalFrom.IsZero() && f.ArrivalTo.IsZero()
 		})).Return([]model.Trip{}, nil)
+		repo.On("Count", mock.Anything, mock.Anything).Return(int64(0), nil)
 
 		_, err := svc.SearchTrips(context.Background(), request.SearchTripsRequest{})
 
@@ -145,10 +152,13 @@ func TestSearchTrips(t *testing.T) {
 			repo.On("Search", mock.Anything, mock.MatchedBy(func(f repository.TripSearchFilter) bool {
 				return f.Limit == tt.wantLimit && f.Offset == tt.wantOffset
 			})).Return([]model.Trip{}, nil)
+			repo.On("Count", mock.Anything, mock.Anything).Return(int64(0), nil)
 
-			_, err := svc.SearchTrips(context.Background(), request.SearchTripsRequest{Limit: tt.limit, Page: tt.page})
+			resp, err := svc.SearchTrips(context.Background(), request.SearchTripsRequest{Limit: tt.limit, Page: tt.page})
 
 			require.NoError(t, err)
+			require.Equal(t, tt.wantLimit, resp.Limit)
+			require.Equal(t, max(tt.page, 1), resp.Page)
 			repo.AssertExpectations(t)
 		})
 	}
@@ -168,7 +178,7 @@ func TestSearchTrips(t *testing.T) {
 
 			require.NoError(t, err)
 			require.NotNil(t, resp)
-			require.Empty(t, resp)
+			require.Empty(t, resp.Items)
 			repo.AssertNotCalled(t, "Search")
 		})
 	}
@@ -205,6 +215,25 @@ func TestSearchTrips(t *testing.T) {
 		appErr, ok := err.(*apperror.AppError)
 		require.True(t, ok)
 		require.Equal(t, 500, appErr.HTTPStatus)
+	})
+
+	t.Run("filters reach both the search and the count", func(t *testing.T) {
+		svc, repo := newTripSvc()
+		filters := mock.MatchedBy(func(f repository.TripSearchFilter) bool {
+			return slices.Equal(f.OperatorIDs, []int{4, 8}) && slices.Equal(f.VehicleTypes, []string{"sleeper"}) &&
+				slices.Equal(f.Amenities, []string{"wifi"}) && slices.Equal(f.DepartureHours, []int{0, 1, 2, 3, 4, 5, 11, 12, 13, 23}) &&
+				f.MinPrice == 200000 && f.MaxPrice == 400000 && f.MinSeats == 2 && f.Sort == "price_asc"
+		})
+		repo.On("Search", mock.Anything, filters).Return([]model.Trip{}, nil)
+		repo.On("Count", mock.Anything, filters).Return(int64(0), nil)
+
+		_, err := svc.SearchTrips(context.Background(), request.SearchTripsRequest{
+			OperatorIDs: []int{4, 8}, VehicleTypes: []string{"sleeper"}, Amenities: []string{"wifi"},
+			DepartureSlots: []string{"night", "midday"}, MinPrice: 200000, MaxPrice: 400000, Passengers: 2, Sort: "price_asc",
+		})
+
+		require.NoError(t, err)
+		repo.AssertExpectations(t)
 	})
 }
 

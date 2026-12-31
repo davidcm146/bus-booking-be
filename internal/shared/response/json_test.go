@@ -47,3 +47,18 @@ func TestError_LogsCauseOfServerErrorsOnly(t *testing.T) {
 		})
 	}
 }
+
+func TestMeta_OnlyOnPaginatedResponses(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	body := func(send func(c *gin.Context)) string {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		send(c)
+		return rec.Body.String()
+	}
+
+	require.JSONEq(t, `{"success": true, "data": [1]}`,
+		body(func(c *gin.Context) { Success(c, []int{1}) }))
+	require.JSONEq(t, `{"success": true, "data": [], "meta": {"total": 0, "page": 1, "limit": 25}}`,
+		body(func(c *gin.Context) { Paginated(c, []int{}, PageMeta{Page: 1, Limit: 25}) }))
+}

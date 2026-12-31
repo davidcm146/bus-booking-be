@@ -9,7 +9,8 @@ import (
 
 // TripService defines the business-logic contract for Trip queries.
 type TripService interface {
-	SearchTrips(ctx context.Context, req request.SearchTripsRequest) ([]response.TripResponse, error)
+	SearchTrips(ctx context.Context, req request.SearchTripsRequest) (*response.Page[response.TripResponse], error)
+	GetTripFilters(ctx context.Context, req request.TripFiltersRequest) (*response.TripFiltersResponse, error)
 	GetTripByID(ctx context.Context, id int) (*response.TripResponse, error)
 	GetTripSeats(ctx context.Context, id int) ([]response.SeatResponse, error)
 }

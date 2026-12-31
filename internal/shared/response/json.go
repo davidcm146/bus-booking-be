@@ -11,12 +11,20 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// PageMeta describes the page of a paginated list.
+type PageMeta struct {
+	Total int64 `json:"total"`
+	Page  int   `json:"page"`
+	Limit int   `json:"limit"`
+}
+
 // APIResponse is the standard envelope for all JSON responses.
 type APIResponse struct {
-	Success bool   `json:"success"`
-	Message string `json:"message,omitempty"`
-	Data    any    `json:"data,omitempty"`
-	Error   any    `json:"error,omitempty"`
+	Success bool      `json:"success"`
+	Message string    `json:"message,omitempty"`
+	Data    any       `json:"data,omitempty"`
+	Meta    *PageMeta `json:"meta,omitempty"`
+	Error   any       `json:"error,omitempty"`
 }
 
 // Success sends a 200 OK response with data.
@@ -24,6 +32,15 @@ func Success(c *gin.Context, data any) {
 	c.JSON(http.StatusOK, APIResponse{
 		Success: true,
 		Data:    data,
+	})
+}
+
+// Paginated sends a 200 OK response with one page of a list.
+func Paginated(c *gin.Context, items any, meta PageMeta) {
+	c.JSON(http.StatusOK, APIResponse{
+		Success: true,
+		Data:    items,
+		Meta:    &meta,
 	})
 }
 

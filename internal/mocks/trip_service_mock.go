@@ -13,12 +13,12 @@ type MockTripService struct {
 	mock.Mock
 }
 
-func (m *MockTripService) SearchTrips(ctx context.Context, req request.SearchTripsRequest) ([]response.TripResponse, error) {
+func (m *MockTripService) SearchTrips(ctx context.Context, req request.SearchTripsRequest) (*response.Page[response.TripResponse], error) {
 	ret := m.Called(ctx, req)
 	if ret.Get(0) == nil {
 		return nil, ret.Error(1)
 	}
-	return ret.Get(0).([]response.TripResponse), ret.Error(1)
+	return ret.Get(0).(*response.Page[response.TripResponse]), ret.Error(1)
 }
 
 func (m *MockTripService) GetTripByID(ctx context.Context, id int) (*response.TripResponse, error) {
@@ -27,6 +27,14 @@ func (m *MockTripService) GetTripByID(ctx context.Context, id int) (*response.Tr
 		return nil, ret.Error(1)
 	}
 	return ret.Get(0).(*response.TripResponse), ret.Error(1)
+}
+
+func (m *MockTripService) GetTripFilters(ctx context.Context, req request.TripFiltersRequest) (*response.TripFiltersResponse, error) {
+	ret := m.Called(ctx, req)
+	if ret.Get(0) == nil {
+		return nil, ret.Error(1)
+	}
+	return ret.Get(0).(*response.TripFiltersResponse), ret.Error(1)
 }
 
 func (m *MockTripService) GetTripSeats(ctx context.Context, id int) ([]response.SeatResponse, error) {

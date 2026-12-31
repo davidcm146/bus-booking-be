@@ -21,6 +21,14 @@ func (m *MockTripRepository) Search(ctx context.Context, filter repository.TripS
 	return ret.Get(0).([]model.Trip), ret.Error(1)
 }
 
+func (m *MockTripRepository) FindFacets(ctx context.Context, filter repository.TripSearchFilter) ([]repository.TripFacet, error) {
+	ret := m.Called(ctx, filter)
+	if ret.Get(0) == nil {
+		return nil, ret.Error(1)
+	}
+	return ret.Get(0).([]repository.TripFacet), ret.Error(1)
+}
+
 func (m *MockTripRepository) AdjustSeatCounts(ctx context.Context, tripID int, d repository.SeatCountDelta) error {
 	return m.Called(ctx, tripID, d).Error(0)
 }
@@ -31,4 +39,9 @@ func (m *MockTripRepository) FindByID(ctx context.Context, id int) (*model.Trip,
 		return nil, ret.Error(1)
 	}
 	return ret.Get(0).(*model.Trip), ret.Error(1)
+}
+
+func (m *MockTripRepository) Count(ctx context.Context, filter repository.TripSearchFilter) (int64, error) {
+	ret := m.Called(ctx, filter)
+	return ret.Get(0).(int64), ret.Error(1)
 }

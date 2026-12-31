@@ -43,11 +43,11 @@ func (r *seatInventoryRepositoryImpl) FindByTripAndSeatNos(ctx context.Context, 
 // fail immediately instead of waiting, so concurrent holds cannot deadlock.
 func (r *seatInventoryRepositoryImpl) Hold(ctx context.Context, h SeatHold) error {
 	db := database.DB(ctx, r.db)
-	free := db.Session(&gorm.Session{NewDB: true}).Model(&model.SeatInventory{}).Select("id").
+	seatQuery := db.Model(&model.SeatInventory{}).Select("id").
 		Where("trip_id = ? AND seat_no IN ? AND status = ?", h.TripID, h.SeatNos, model.SeatStatusAvailable).
 		Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"})
 
-	res := db.Model(&model.SeatInventory{}).Where("id IN (?)", free).Updates(map[string]any{
+	res := db.Model(&model.SeatInventory{}).Where("id IN (?)", seatQuery).Updates(map[string]any{
 		"status":          model.SeatStatusHeld,
 		"held_until":      h.Until,
 		"held_by_user_id": h.UserID,
