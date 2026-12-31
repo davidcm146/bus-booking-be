@@ -5,6 +5,7 @@ import (
 	"unicode"
 
 	"github.com/davidcm146/bus-booking-be/internal/shared/constant"
+	"github.com/davidcm146/bus-booking-be/internal/shared/i18n"
 	govalidator "github.com/go-playground/validator/v10"
 )
 
@@ -52,10 +53,10 @@ func validatePhone(fl govalidator.FieldLevel) bool {
 	return phoneRegex.MatchString(fl.Field().String())
 }
 
-// minimum 8 characters, at least one uppercase, one lowercase, and one digit.
+// 8 characters to 72 bytes, at least one uppercase, one lowercase, and one digit.
 func validatePassword(fl govalidator.FieldLevel) bool {
 	password := fl.Field().String()
-	if len(password) < constant.MinPasswordLength {
+	if len(password) < constant.MinPasswordLength || len(password) > constant.MaxPasswordBytes {
 		return false
 	}
 
@@ -74,8 +75,7 @@ func validatePassword(fl govalidator.FieldLevel) bool {
 	return hasUpper && hasLower && hasDigit
 }
 
-// init registers built-in custom validators.
 func init() {
-	RegisterCustom(constant.TagPhone, validatePhone, constant.MsgKeyPhone)
-	RegisterCustom(constant.TagStrongPassword, validatePassword, constant.MsgKeyStrongPassword)
+	RegisterCustom(constant.TagPhone, validatePhone, i18n.KeyValidatorPhone)
+	RegisterCustom(constant.TagStrongPassword, validatePassword, i18n.KeyValidatorStrongPassword)
 }

@@ -5,7 +5,6 @@ import (
 
 	"github.com/davidcm146/bus-booking-be/internal/dto/request"
 	"github.com/davidcm146/bus-booking-be/internal/service"
-	"github.com/davidcm146/bus-booking-be/internal/shared/constant"
 	"github.com/davidcm146/bus-booking-be/internal/shared/i18n"
 	"github.com/davidcm146/bus-booking-be/internal/shared/response"
 	"github.com/davidcm146/bus-booking-be/internal/shared/validator"
@@ -59,7 +58,7 @@ func (h *UserHandler) Create(c *gin.Context) {
 func (h *UserHandler) GetByID(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		response.ValidationError(c, i18n.T(c.Request.Context(), constant.MsgKeyInvalidIDFormat))
+		response.ValidationError(c, i18n.T(c.Request.Context(), string(i18n.KeyErrorInvalidIDFormat), nil))
 		return
 	}
 
@@ -76,10 +75,18 @@ func (h *UserHandler) GetByID(c *gin.Context) {
 // @Summary      Get all users
 // @Tags         users
 // @Produce      json
+// @Param        limit  query  int  false  "Page size (default 25, max 100)"
+// @Param        page   query  int  false  "Page number, from 1"
 // @Success      200
 // @Router       /api/v1/users [get]
 func (h *UserHandler) GetAll(c *gin.Context) {
-	result, err := h.userService.GetAllUsers(c.Request.Context())
+	var req request.PageRequest
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.ValidationError(c, validator.FormatError(c.Request.Context(), err))
+		return
+	}
+
+	result, err := h.userService.GetAllUsers(c.Request.Context(), req)
 	if err != nil {
 		response.Error(c, err)
 		return
@@ -103,7 +110,7 @@ func (h *UserHandler) GetAll(c *gin.Context) {
 func (h *UserHandler) Update(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		response.ValidationError(c, i18n.T(c.Request.Context(), constant.MsgKeyInvalidIDFormat))
+		response.ValidationError(c, i18n.T(c.Request.Context(), string(i18n.KeyErrorInvalidIDFormat), nil))
 		return
 	}
 
@@ -132,7 +139,7 @@ func (h *UserHandler) Update(c *gin.Context) {
 func (h *UserHandler) Delete(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		response.ValidationError(c, i18n.T(c.Request.Context(), constant.MsgKeyInvalidIDFormat))
+		response.ValidationError(c, i18n.T(c.Request.Context(), string(i18n.KeyErrorInvalidIDFormat), nil))
 		return
 	}
 

@@ -1,11 +1,13 @@
 package middleware
 
 import (
-	"strings"
+	"context"
+	"slices"
 
+	"github.com/davidcm146/bus-booking-be/internal/model"
 	"github.com/davidcm146/bus-booking-be/internal/shared/apperror"
 	"github.com/davidcm146/bus-booking-be/internal/shared/auth"
-	"github.com/davidcm146/bus-booking-be/internal/shared/constant"
+	"github.com/davidcm146/bus-booking-be/internal/shared/i18n"
 	"github.com/davidcm146/bus-booking-be/internal/shared/response"
 	"github.com/davidcm146/bus-booking-be/internal/utils"
 	"github.com/gin-gonic/gin"
@@ -17,21 +19,21 @@ func AuthMiddleware(jwtSecret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
-			response.Error(c, apperror.Unauthorized(constant.MsgKeyMissingAuthHeader))
+			response.Error(c, apperror.Unauthorized(i18n.KeyAuthMissingHeader))
 			c.Abort()
 			return
 		}
 
-		parts := strings.SplitN(authHeader, " ", 2)
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-			response.Error(c, apperror.Unauthorized(constant.MsgKeyInvalidAuthFormat))
+		token, ok := utils.ExtractBearerToken(authHeader)
+		if !ok {
+			response.Error(c, apperror.Unauthorized(i18n.KeyAuthInvalidFormat))
 			c.Abort()
 			return
 		}
 
-		claims, err := utils.ParseToken(parts[1], jwtSecret)
+		claims, err := utils.ParseToken(token, jwtSecret)
 		if err != nil {
-			response.Error(c, apperror.Unauthorized(constant.MsgKeyInvalidToken))
+			response.Error(c, apperror.Unauthorized(i18n.KeyAuthInvalidToken))
 			c.Abort()
 			return
 		}
@@ -42,7 +44,54 @@ func AuthMiddleware(jwtSecret string) gin.HandlerFunc {
 		}
 
 		ctx := auth.WithContext(c.Request.Context(), authCtx)
+		if c.Query("lang") == "" && claims.Language != "" {
+			ctx = i18n.WithLocalizer(ctx, i18n.NewLocalizer(claims.Language))
+		}
 		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	}
+}
+
+// OptionalAuthMiddleware lets requests without a token through as guests.
+// A token that is sent must be valid, so an expired session never books as a guest.
+func OptionalAuthMiddleware(jwtSecret string) gin.HandlerFunc {
+	required := AuthMiddleware(jwtSecret)
+	return func(c *gin.Context) {
+		if c.GetHeader("Authorization") == "" {
+			c.Next()
+			return
+		}
+		required(c)
+	}
+}
+
+// RoleLookup returns the role a user has now, which may differ from the one in their token.
+type RoleLookup func(ctx context.Context, userID int) (model.UserRole, error)
+
+// RequireRole allows the request through only when the authenticated user
+// currently has one of the given roles. It must run after AuthMiddleware.
+func RequireRole(currentRole RoleLookup, roles ...model.UserRole) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		authCtx, ok := auth.FromContext(c.Request.Context())
+		if !ok {
+			response.Error(c, apperror.ErrUnauthorized)
+			c.Abort()
+			return
+		}
+		role, err := currentRole(c.Request.Context(), authCtx.UserID)
+		if err != nil {
+			if apperror.IsNotFound(err) {
+				err = apperror.ErrUnauthorized
+			}
+			response.Error(c, err)
+			c.Abort()
+			return
+		}
+		if !slices.Contains(roles, role) {
+			response.Error(c, apperror.ErrForbidden)
+			c.Abort()
+			return
+		}
 		c.Next()
 	}
 }

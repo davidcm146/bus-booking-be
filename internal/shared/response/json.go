@@ -2,6 +2,7 @@ package response
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/davidcm146/bus-booking-be/internal/shared/apperror"
@@ -10,12 +11,20 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// PageMeta describes the page of a paginated list.
+type PageMeta struct {
+	Total int64 `json:"total"`
+	Page  int   `json:"page"`
+	Limit int   `json:"limit"`
+}
+
 // APIResponse is the standard envelope for all JSON responses.
 type APIResponse struct {
-	Success bool   `json:"success"`
-	Message string `json:"message,omitempty"`
-	Data    any    `json:"data,omitempty"`
-	Error   any    `json:"error,omitempty"`
+	Success bool      `json:"success"`
+	Message string    `json:"message,omitempty"`
+	Data    any       `json:"data,omitempty"`
+	Meta    *PageMeta `json:"meta,omitempty"`
+	Error   any       `json:"error,omitempty"`
 }
 
 // Success sends a 200 OK response with data.
@@ -23,6 +32,15 @@ func Success(c *gin.Context, data any) {
 	c.JSON(http.StatusOK, APIResponse{
 		Success: true,
 		Data:    data,
+	})
+}
+
+// Paginated sends a 200 OK response with one page of a list.
+func Paginated(c *gin.Context, items any, meta PageMeta) {
+	c.JSON(http.StatusOK, APIResponse{
+		Success: true,
+		Data:    items,
+		Meta:    &meta,
 	})
 }
 
@@ -46,12 +64,16 @@ func Error(c *gin.Context, err error) {
 	ctx := c.Request.Context()
 
 	var appErr *apperror.AppError
-	if errors.As(err, &appErr) {
+	isAppErr := errors.As(err, &appErr)
+	if !isAppErr || appErr.HTTPStatus >= http.StatusInternalServerError {
+		slog.ErrorContext(ctx, "request failed", "method", c.Request.Method, "route", c.FullPath(), "error", err)
+	}
+	if isAppErr {
 		c.JSON(appErr.HTTPStatus, APIResponse{
 			Success: false,
 			Error: gin.H{
 				"code":    appErr.Code,
-				"message": i18n.T(ctx, appErr.MessageKey),
+				"message": i18n.T(ctx, string(appErr.MessageKey), nil),
 			},
 		})
 		return
@@ -61,7 +83,7 @@ func Error(c *gin.Context, err error) {
 		Success: false,
 		Error: gin.H{
 			"code":    constant.CodeInternalError,
-			"message": i18n.T(ctx, constant.MsgKeyInternalError),
+			"message": i18n.T(ctx, string(i18n.KeyErrorInternal), nil),
 		},
 	})
 }
@@ -74,7 +96,7 @@ func ValidationError(c *gin.Context, details any) {
 		Success: false,
 		Error: gin.H{
 			"code":    constant.CodeValidationError,
-			"message": i18n.T(ctx, constant.MsgKeyValidationFailed),
+			"message": i18n.T(ctx, string(i18n.KeyErrorValidationFailed), nil),
 			"details": details,
 		},
 	})
